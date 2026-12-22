@@ -10,10 +10,12 @@
 </p>
 
 <p align="center">
-  v0.2.10 · 68.3 MB &nbsp; · &nbsp; <a href="release-tools/quickstart.txt">快速上手</a> &nbsp; · &nbsp; <a href="https://github.com/yorunohako/MolNest/releases/tag/v0.2.10">版本说明与校验</a>
+  v0.2.10 · 68.3 MB &nbsp; · &nbsp; <a href="https://github.com/yorunohako/MolNest/releases/tag/v0.2.10">新手图解</a> &nbsp; · &nbsp; <a href="https://github.com/yorunohako/MolNest/releases/download/v0.2.10/SHA256SUMS.txt">下载校验文件</a>
 </p>
 
 MolNest 在 Windows 10 / 11 x64 上运行，需要 [WebView2 运行时](https://developer.microsoft.com/microsoft-edge/webview2/)。便携版内置 MS-MCP 和本地建模环境，无需 Codex、AI 账号或手动配置 MCP。构建分子和编辑配方可离线完成。提交计算需自行安装 Materials Studio 并取得相应模块许可。
+
+**第一次打开 MolNest？** [从三个字母到 1,104 个原子，跟着图解做第一盒乙醇水溶液](https://github.com/yorunohako/MolNest/releases/tag/v0.2.10)。从解压开始，学会连接 MS、构建分子、装填、优化，再用优化后的结构计算单点能。
 
 ## 三步计算，输入从哪里来？
 
