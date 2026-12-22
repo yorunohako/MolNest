@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="48" viewBox="0 0 238 48" role="img" aria-labelledby="download">
+  <title id="download">下载 MolNest Windows x64 便携版</title>
+  <rect x="1" y="1" width="236" height="46" rx="23" fill="#0667cf"/>
+  <g stroke="white" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M32 14.8v13m-5.1-5.1 5.1 5.1 5.1-5.1M23.5 28.3v2.1a2.6 2.6 0 0 0 2.6 2.6h11.8a2.6 2.6 0 0 0 2.6-2.6v-2.1"/>
+  </g>
+  <text x="133" y="29.4" text-anchor="middle" fill="#fff" font-family="system-ui, sans-serif" font-size="15" font-weight="500">下载 Windows x64 便携版</text>
+</svg>
