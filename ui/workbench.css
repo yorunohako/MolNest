@@ -1,0 +1,162 @@
+/* The original inspector keeps its width. The step list shares its left border with the editor. */
+.shell .content>.prop.wfSplit{
+ display:grid;grid-template-columns:var(--pane-steps) minmax(0,1fr);width:calc(var(--pane-steps) + var(--pane-inspector));
+ padding:0;overflow:hidden;min-height:0;min-width:0;border-left:0
+}
+.wfRail,.wfInspector{min-width:0;min-height:0;overflow-wrap:anywhere}
+.wfRail{display:flex;flex-direction:column;background:#ffffff47;border-left:1px solid #12151c15}
+.wfRailTitle{display:flex;align-items:center;gap:8px}
+.wfRailTitle small{padding:1px 6px;border-radius:6px;background:#18191a0a;font-size:12px}
+.wfInspector{border-left:1px solid #12151c15;padding:22px 20px 24px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.wfRail{padding:22px 12px 14px}
+.wfRailTitle,.wfRail>h2{padding:0 4px;flex:none;min-height:29px}
+.wfRail h2,.wfInspector h2{line-height:29px;font-size:19px;letter-spacing:-.4px}
+.wfAdd{display:flex;gap:6px;margin:14px 0 11px;flex:none}
+.wfAdd button{flex:1;min-width:0;font-size:13px;padding:7px 2px;gap:4px}
+.wfList{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#16171c32 transparent;overscroll-behavior:contain}
+.wfList>.hint{font-size:12px;margin:8px 5px 18px}
+.wfStep,.wfHistory{display:flex;align-items:center;max-width:100%;margin:3px 0;border-radius:10px;border:1px solid transparent;transition:background .18s,border-color .18s}
+.wfStep:hover,.wfHistory:hover{background:#14151809}
+.wfRail button{outline-offset:-2px}
+.wfStep>.wfPick,.wfHistory{min-width:0;text-align:left;justify-content:flex-start;padding:10px 7px;gap:7px}
+.wfStep>.wfPick{flex:1;cursor:grab;background:transparent}
+.wfStep>.wfPick:active{cursor:grabbing}
+.wfStep span,.wfHistory span{flex:1;min-width:0}
+.wfStep b,.wfStep small,.wfHistory b,.wfHistory small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wfStep b,.wfHistory b{font-size:13px;font-weight:560}
+.wfStep small,.wfHistory small{margin-top:3px;font-size:11px;color:#62656b}
+.wfStep i{display:grid;place-items:center;flex:none;width:20px;height:20px;font:500 12px system-ui;border:1px solid #28293133;border-radius:50%;font-variant-numeric:tabular-nums}
+.wfStep .wfRemove,.wfStep>div button{flex:none;width:24px;height:24px;padding:0;border-radius:7px}
+/* The 15px chevron spans 10.125px including its stroke. Keep all three hit targets at 24px. */
+.wfStep .wfRemove{margin-right:4px;border-radius:50%;background:transparent;color:#d74841}
+.wfStep .wfRemove:is(:hover,:focus-visible){color:#ed362c;background:#ed362c0e;filter:none}
+.wfStep .wfRemove:active{color:#b82f28;background:#d4302419}
+.wfStep .wfRemove:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+@media(forced-colors:active){
+ .wfStep .wfRemove svg{forced-color-adjust:none;color:ButtonText}
+ .wfStep .wfRemove path{stroke:ButtonFace}
+}
+.wfStep>div{display:grid;flex:none;gap:1px;margin-right:3px;color:#464950}
+.wfStep>div button svg{stroke-width:2.2}
+.wfStep>div button:enabled:hover{background:#14161c12;color:#16171a}
+.wfStep>div button:disabled{opacity:.3;background:transparent}
+.wfStep>div button:first-child svg{transform:rotate(-90deg)}
+.wfStep>div button:last-child svg{transform:rotate(90deg)}
+.wfStep.wfCurrent{background:#fff;border-color:#17181a1f;box-shadow:0 1px 4px #14171a0c}
+.wfCurrent i{background:linear-gradient(#38393c,#1c1d20);color:white}
+.wfStep i.wfAlert{background:#fff0d8;color:#7d490d;border-color:#87480738}
+.wfPast{border-top:1px solid #18191a1a;padding:7px 0 6px;margin:14px 0 0}
+.wfPast summary{cursor:pointer;display:flex;align-items:center;gap:6px;list-style:none;font-weight:560;font-size:13px;padding:7px 4px}
+.wfPast summary small{font-weight:400;font-size:12px}
+.wfPast summary svg{margin-left:auto;transition:transform .2s}
+.wfPast[open] summary svg{transform:rotate(90deg)}
+.wfHistory{width:100%;padding-block:6px;white-space:normal}
+.wfHistory b{font-size:12px}
+.wfReuse{font-size:12px;padding:4px 7px;margin-bottom:5px;max-width:100%;white-space:normal}
+.wfRailEnd{border-top:1px solid #17181a1a;padding-top:12px;margin-top:8px;flex:none}
+.wfMode{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap}
+.wfMode b{font-size:12px;font-weight:550}
+.wfMode>div{display:flex;background:#1516180d;border-radius:8px;padding:3px}
+.wfMode button{padding:4px 8px;border-radius:6px;font-size:12px}
+.wfMode button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px #0002}
+.wfRailEnd p{font-size:11px;line-height:1.5;color:#67696f}
+.wfEditor{container-type:inline-size;min-width:0}
+.wfHead{display:flex;align-items:center;gap:8px;margin:0 0 17px;flex-wrap:wrap}
+.wfHead h1{font-size:26px;line-height:1.3;overflow-wrap:anywhere}
+.wfHead small{display:block;font-size:13px;margin-top:5px}
+.wfTools{display:flex;align-items:center;gap:3px;margin-left:auto}
+.wfTools button{font-size:13px;line-height:20px;padding:6px 8px;color:#4e5056}
+.wfTools button:disabled{opacity:.4}
+.wfTools .sep{margin:0 4px;height:14px}
+.wfEmptyTools{margin-top:14px}
+.wfSource{width:100%;display:flex;align-items:center;min-width:0;gap:12px;border:1px solid #1516190d;border-radius:13px;padding:13px 15px;background:#15161609;font-size:13px;white-space:nowrap}
+.wfSource span{flex:1;text-align:left;min-width:0}
+.wfSource b{display:block;margin-top:4px;font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.wfSource svg{background:#ffffffd6;padding:7px;box-sizing:content-box;border:1px solid #0001;border-radius:10px;box-shadow:0 1px 3px #0001}
+.wfEditor>.hint,.wfIntro>.hint{margin-top:9px;font-size:12px;overflow-wrap:anywhere}
+.wfLegacy{font-size:13px;color:#585960;margin-top:20px}
+.wfBlocked{display:inline-flex;min-width:0;cursor:not-allowed;border-radius:9px}
+.wfBlocked:focus-visible,.wfMuted:focus-visible{outline:2px solid #787982;outline-offset:1px}
+.wfBlocked>button,.wfDuration input:disabled{pointer-events:none}
+.wfDuration input:disabled,.wfMuted,dialog .wfPicker h3.wfMuted{color:#777980}
+.wfDuration:has(input:disabled){cursor:not-allowed}
+.wfConflict[hidden]{display:none}
+.wfConflict,.wfMuted{overflow-wrap:anywhere}
+dialog p.wfMuted{margin:7px 0;font-size:12px}
+dialog [data-key="chain"] option:disabled{color:#818184}
+.wfPicker .wfBlocked>button,.wfStart .wfBlocked>button{width:100%}
+.wfStart{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:24px 0}
+.wfStart button{display:flex;text-align:left;justify-content:space-between;gap:6px;background:#15161609;border:1px solid #16161b12;padding:15px;border-radius:12px}
+.wfStart b{display:block;margin-top:6px;font-weight:560}
+.wfStart button:hover{background:#16171b0e}
+.wfCores{display:flex;align-items:center;gap:9px}.wfCores input{width:65px;margin:0;padding:7px}
+.wfOverview button.push{font-size:12px;padding:5px}
+.wfOverview h3{font-size:13px;margin:20px 0 8px;color:#414349;font-weight:560}
+.wfOverview .wfLink{width:100%;display:flex;text-align:left;font-size:13px;justify-content:flex-start;padding:8px 0}
+.wfLink svg:last-child{margin-left:auto}.wfLink svg:first-child{padding:8px;border:1px solid #0001;border-radius:9px;box-sizing:content-box;background:#ffffffa0}
+.wfTotal{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;margin:14px 0 8px}
+.wfInspector .wfOverview .wfCard{background:#ffffffca;box-shadow:0 1px 3px #00000005;border-radius:13px}
+.wfEditor .fpSearch{background:#1415150a}
+.wfEditor .fpControl{border-radius:8px;border-color:#24252827;background:#ffffffcf;height:39px}
+.wfEditor .fpControl:focus-within{border-color:#1b1c1d83}
+[data-flow-loading]{color:#686b70;margin-top:17px;font-size:13px;animation:mnLoad .15s .14s both}
+@keyframes mnLoad{from{opacity:0}to{opacity:1}}
+@media(max-width:1140px){
+
+ .wfInspector{padding:20px 14px}
+ .wfRail{padding:20px 8px 14px}
+ .wfMode button{padding:4px 6px}
+ .wfRailEnd p{font-size:11px}
+ .wfAdd button{font-size:12px}
+ .wfStart button{padding:11px}
+ .wfStart b{font-size:13px}
+ .wfCores input{width:56px}
+ .wfOverview .wfDuration input{font-size:27px}
+ .wfCard{padding:13px}
+}
+@container steps (max-width:170px){
+ .wfStep>.wfPick{gap:3px;padding:9px 3px}
+ .wfStep i{width:17px;height:17px;font-size:11px}
+ .wfStep b{font-size:12px;letter-spacing:-.25px}
+ .wfStep .wfRemove{margin-right:2px}
+ .wfStep>div{margin-right:1px}
+}
+@container(max-width:455px){
+ .wfHead h1{font-size:22px}.wfTools button{padding:5px 6px;font-size:12px}
+ .wfSource{padding:11px;gap:8px}.wfSource b{font-size:13px}
+ .wfGuests .row{flex-wrap:wrap}.wfGuests .row .clip{flex-basis:100%}
+}
+@container(max-width:382px){
+ .wfHead{align-items:flex-start;flex-direction:column;gap:5px;margin-bottom:10px}
+ .wfTools{margin:0}
+ .wfSource svg{display:none}
+}
+.wfTotal b{font-size:24px;letter-spacing:-.7px;font-weight:550}.wfOverview small{font-size:11px}
+.wfProgress{height:9px;display:flex;gap:3px;overflow:hidden;border-radius:8px;margin-bottom:6px}
+.wfProgress span{background:#242529}.wfProgress span:nth-child(even){background:repeating-linear-gradient(120deg,#a9acb5 0 2px,#d5d6db 2px 5px)}
+.wfCard{border:1px solid #15161d11;border-radius:16px;padding:18px;background:#ffffffea;font-size:13px;box-shadow:0 3px 12px #10111605;overflow:hidden}
+.wfCard div>b:only-child{font-weight:520;font-size:40px;letter-spacing:-1px}
+.wfTicks{margin:13px 0 6px;height:24px;background:repeating-linear-gradient(90deg,#313238 0 1px,transparent 1px 10%) top left/100% 100%,repeating-linear-gradient(90deg,#63646a 0 1px,transparent 1px 2%) bottom left/100% 55% no-repeat}
+.wfIssue{margin-top:12px;font-size:12px;text-align:left;background:#fbf3e5;color:#734d20}
+.wfGuests .row{margin-top:12px;flex-wrap:nowrap;font-size:12px}.wfGuests label{max-width:118px;min-width:74px}.wfGuests button{flex:none}
+dialog:has(.wfPicker){width:min(710px,88vw)}.wfPicker{max-height:52vh;overflow:auto;margin:12px 0;scrollbar-width:thin}
+.wfPicker [hidden]{display:none}.wfPicker section:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.wfPicker h3{grid-column:1/-1;padding:13px 6px 5px}.wfPicker button{align-items:flex-start;flex-direction:column;gap:2px;text-align:left;overflow-wrap:anywhere}
+.wfPicker button:hover,.wfPicker button:focus-visible{background:#eeeef0}.wfPicker small{font-size:11px}
+dialog:has(.guidance){width:min(870px,90vw)}dialog .guidance textarea{height:54vh;line-height:1.7}
+
+.wfDuration{display:flex;align-items:baseline;gap:4px}
+.wfDuration input{flex:1;min-width:0;width:100%;font-size:clamp(24px,2.85vw,42px);font-weight:520;letter-spacing:-1px;padding:2px 0;appearance:textfield;border-radius:5px}
+.wfDuration input:hover{background:#f6f6f7}
+.wfDuration input::-webkit-inner-spin-button{appearance:none}
+.wfDuration select{font:inherit;border:0;border-radius:6px;background:#f5f5f6;padding:3px}
+.wfOverview label.field{font-size:12px;margin-top:16px}
+.wfTotal{gap:4px 12px;flex-wrap:wrap}.wfTotal span{white-space:nowrap}
+
+.wfOverview .wfLink,.wfOverview .wfIssue,.wfRail .wfReuse{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+.wfOverview .wfLink span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.wfRail .wfReuse{max-width:calc(100% - 44px)}
+.wfSource{min-width:0;max-width:100%}
+.wfOverview .stat b{min-width:0;overflow-wrap:anywhere;white-space:normal}
+.wfGuests .row .clip{min-width:38px;flex:1}
+@media(max-width:1100px){.wfGuests .row{flex-wrap:wrap}.wfGuests .row .clip{flex-basis:100%}}

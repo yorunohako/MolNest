@@ -1,0 +1,31 @@
+.buildNote,.journal{overflow-wrap:anywhere;margin-bottom:20px}
+.buildNote .row,.journal .row{flex-wrap:wrap;gap:5px;margin:6px 0}
+.buildNote .stat{gap:6px}.buildNote .stat b{text-align:right}
+.buildNote button,.journal button,.spec button{white-space:normal;font-size:13px;min-width:0}
+.journal section{border-bottom:1px solid #2222;padding:5px 0}
+.journal small{color:#505057;margin-left:auto}
+.journal .hint{margin:4px 0}
+/* Separate flexible labels from action controls. Only the label column can shrink. */
+.spec.libraryRow,.spec.selectedTask,.spec.adsGuest{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+.spec.adsGuest{grid-template-columns:minmax(0,1fr) auto auto}
+.spec.adsGuest button{grid-column:3}
+.spec.selectedTask button:first-of-type{text-align:left;overflow-wrap:anywhere}
+.spec>.push,.rowActions>.push,.row>.push~.push{margin-left:0}
+.rowActions{display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.rowActions button{white-space:nowrap;flex:none}
+.work:has(.libraryRow){container-type:inline-size}
+@container (max-width:510px){
+ .spec.libraryRow{grid-template-columns:auto minmax(0,1fr);row-gap:6px}
+ .libraryRow .rowActions{grid-column:1/-1;justify-self:end;flex-wrap:wrap}
+ .libraryRow .hint{margin-top:2px}
+}
+
+dialog:has(.conformers),dialog:has(.guidance){width:min(650px,90vw);overflow:auto;scrollbar-width:thin}
+.conformers,.conformers pre{overflow-wrap:anywhere;white-space:normal}
+.conformers pre{white-space:pre-wrap}
+.energyList{max-height:26vh;overflow:auto;margin:12px 0}
+.energyList table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.energyList th{background:#ececea;position:sticky;top:0}
+.energyList td,.energyList th{padding:6px 9px;text-align:left;border-bottom:1px solid #1111}
+.guidance textarea{min-height:46vh;line-height:1.65;resize:vertical}
+.prop textarea.val{font:inherit;resize:vertical;min-height:86px}

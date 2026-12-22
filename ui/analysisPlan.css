@@ -1,0 +1,85 @@
+.taEditor .wfHead.row{gap:8px}
+.taEditor .analysisTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.taEditor .analysisTabs button{width:100%;min-width:0;white-space:normal;line-height:1.4;font-size:12px;padding:8px 3px}
+.taEditor .analysisFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.taEditor .analysisFields .field{min-width:0}
+.taEditor .analysisFields .field .val{min-width:0;max-width:100%}
+.taEditor .analysisFields .hint{font-size:12px;margin-top:-6px}
+.taEditor .analysisFields>div:only-child{grid-column:1/-1}
+.taEditor h3{margin:19px 0 12px}
+.taEditor h3+.row{gap:6px}
+.taEditor h3+.row button{white-space:normal;padding:7px 10px;font-size:12px}
+.taEditor .wfHead small{color:#656669}
+.taRail .wfAdd button{white-space:nowrap}
+.taOverview .wfCard{padding:8px 14px}
+.taOverview .wfCard .stat{margin:0;padding:7px 0;font-size:13px}
+.taOverview .wfCard .stat b{white-space:nowrap}
+.taOverview .wfIssue{display:flex}
+@container(max-width:575px){
+ .taEditor .analysisTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .taEditor .analysisTabs button{padding:7px 2px}
+}
+@container(max-width:407px){
+ .taEditor .analysisFields{display:block}
+ .taEditor .analysisTabs{display:flex;flex-wrap:wrap}
+ .taEditor .analysisTabs button{width:auto;flex:1 1 76px}
+}
+@container steps (max-width:215px){
+ .taRail .wfStep{position:relative;flex-wrap:wrap}
+ .taRail .wfStep>.wfPick{gap:5px;flex-basis:100%;max-width:100%;padding:9px 5px 5px}
+ .taRail .wfStep .wfRemove{margin-left:auto}
+ .taRail .wfStep>div{display:flex;margin-bottom:2px}
+}
+dialog:has(.taCombo),dialog:has(.taReview){width:min(670px,90vw)}
+.taCombo{font-size:13px;margin-top:14px;max-height:calc(85vh - 164px);overflow:auto;scrollbar-width:thin;padding:4px 8px}
+.taCombo [hidden]{display:none}
+.taCombo .taCaption,.taCombo .taGroupRow{display:flex;align-items:center;gap:10px}
+.taCaption button,.taGroupRow>button{margin-left:auto;font-size:12px;padding:7px 9px}
+.taCombo>.hint{font-size:12px;margin:5px 0}
+.taGroupRow{margin:8px 0}
+.taGroupRow [data-ta-group]{flex:1;min-width:0;display:flex;align-items:flex-start;gap:9px}
+.taCombo .val{margin:0;max-width:100%;font-size:13px;min-width:0;font-family:inherit;line-height:1.4}
+.taCombo textarea{resize:vertical}
+.taCombo .taGroupRow select{max-width:205px;flex:none}
+.taGroupRow [data-ta-arg]{flex:1}
+.taCombo section details{display:block;grid-column:1/-1}
+.taCombo .taColumns,.taCombo section{display:grid;grid-template-columns:36% minmax(0,1fr) 56px;column-gap:12px;align-items:center}
+.taCombo .taColumns{margin-top:20px;margin-bottom:9px}
+.taCombo section{position:relative;border-top:1px solid #17181a14;padding:8px 0;min-height:42px}
+.taCombo section label:not(.field),.taCombo .taReplace{display:flex;align-items:center;gap:8px}
+.taCombo section label:has(input:disabled){opacity:.55}
+.taCombo [type=checkbox]{accent-color:#2a2b2e;margin:0;width:15px;height:15px}
+.taCombo section [data-ta-arg]{margin-top:5px}
+.taCombo section summary{position:absolute;top:10px;right:0;padding:4px 0;cursor:pointer;text-align:right;color:#494a4f}
+.taCombo section details>div{display:flex;gap:12px}
+.taCombo section details label{flex:1;min-width:0;margin:10px 0 4px;font-size:12px}
+.taCombo section details input{margin-top:5px}
+.taCombo .taReplace{margin-left:8px;color:#515258;font-size:12px}
+.taCount{flex:1;min-width:0;font-size:12px;color:#626369;overflow-wrap:anywhere}
+/* Keep preflight, options and analysis details on one scroll surface. */
+dialog:has(.taReview){padding-block:0;scroll-padding-block:72px 84px}
+dialog:has(.taReview)>h2:first-child,
+dialog:has(.taReview)>.row:last-child{position:sticky;z-index:1;background:#fafaf8;backdrop-filter:none}
+dialog:has(.taReview)>h2:first-child{top:0;padding:20px 0 14px;margin:0;border-bottom:1px solid #17181a14}
+dialog:has(.taReview)>.row:last-child{bottom:0;padding:12px 0 16px;margin-top:16px;border-top:1px solid #17181a14}
+dialog:has(.taReview) .hint{max-height:none;overflow:visible}
+.taReview{margin:12px 0}
+.taReview section{font-size:13px;border-bottom:1px solid #17181a14;padding:11px 0}
+.taReview section .hint{margin:4px 0 0}
+@media(max-width:660px){
+ .taGroupRow [data-ta-group]{flex-direction:column}
+ .taGroupRow [data-ta-arg]{flex:auto}
+ .taCombo .taColumns,.taCombo section{grid-template-columns:34% minmax(0,1fr) 47px;gap:6px}
+}
+.taInput{display:flex;gap:8px;align-items:stretch}
+.taInput>.wfSource{min-width:0;flex:1}
+.taInput>.soft{flex:none;font-size:13px;padding:9px}
+@container(min-width:280px) and (max-width:382px){
+ .taEditor .wfHead{flex-direction:row;align-items:center}
+ .taEditor .wfTools{margin-left:auto}
+}
+@container(max-width:279px){
+ .taInput{flex-wrap:wrap}
+ .taInput>.wfSource{flex-basis:100%}
+ .taInput>.soft{padding:6px 10px;font-size:12px}
+}

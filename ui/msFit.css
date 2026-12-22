@@ -1,0 +1,25 @@
+.msConnection [data-op=connect][aria-busy=true]{cursor:progress;opacity:.72;scale:1}
+.msStatus.msSlow::before{
+ content:"";display:inline-block;vertical-align:-.08em;width:.82em;height:.82em;margin-right:7px;
+ border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;box-sizing:border-box
+}
+@media(prefers-reduced-motion:no-preference){
+ .msStatus.msSlow::before{animation:msCheckSpin .9s linear infinite}
+}
+@keyframes msCheckSpin{to{transform:rotate(1turn)}}
+.msReason{
+ position:fixed;z-index:3000;width:max-content;max-width:min(348px,calc(100vw - 24px));user-select:text;
+ padding:8px 12px;border-radius:10px;background:#252527f5;box-shadow:0 6px 22px #0002,inset 0 0 0 1px #ffffff16;
+ color:#fff;font:400 12px/1.58 "Segoe UI","Microsoft YaHei UI",sans-serif;overflow-wrap:anywhere
+}
+.msSummary{margin-block:9px 5px;font-size:13px}
+.msSummary summary{cursor:pointer;display:flex;align-items:center;gap:6px;font-weight:550}
+.msSummary summary::before{content:"›";font:17px/1 "Segoe UI";transform-origin:center;transition:transform .13s}
+.msSummary[open] summary::before{transform:rotate(90deg)}
+.msSummary>div{margin-top:7px;padding-block:6px;border-top:1px solid #1a1a1a10}
+.msSummary .hint{margin:4px 0;font-size:12px;overflow-wrap:anywhere}
+.msSummary .stat{padding-block:4px;font-variant-numeric:tabular-nums}
+.msSummary .msAttention .hint+.hint{margin-top:8px}
+#matches button[aria-disabled=true]{color:#696970;opacity:.68;cursor:help}
+#matches button[aria-disabled=true].current{background:#0000000b;color:#49494c}
+#findCount{white-space:normal;overflow-wrap:anywhere}

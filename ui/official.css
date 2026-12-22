@@ -1,0 +1,52 @@
+.offPage,.offSide{min-width:0;overflow-wrap:anywhere}
+.offPage{container-type:inline-size}
+.offPair,.offRow{display:grid;align-items:center;gap:14px;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.offPair{margin:15px 0;font-size:13px}
+.offPair label{min-width:0}
+.offPair .val,.offRow .val,.offFilter .val{background:white}
+.offFile,.offOverride,.offFilter{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.offFile{background:#eeeeda40;border:1px solid #dcdcd8;border-radius:12px;padding:14px}
+.offFile .hint,.offSide .hint{margin-top:4px}
+.offGuests,.offGuest{margin-top:14px}
+.offGuest{border-top:1px solid #ddd;padding:6px 0}
+.offGuest .offPair{grid-template-columns:repeat(2,minmax(0,1fr));margin:3px 0}
+.offFilter{position:sticky;top:0;z-index:1;background:#f9f9f7;padding:12px 0;margin-top:8px;border-bottom:1px solid #ccc;white-space:nowrap;font-size:13px}
+.offFilter input[type=checkbox]{accent-color:#222;vertical-align:middle}
+.offRow{padding:11px 0;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);font-size:13px}
+.offRow[hidden]{display:none}
+.offRow span,.offOverride span{user-select:text}
+.offRow small{display:block;font-size:12px}
+.offRow .val,.offFilter .val{margin:0}
+.offRow,.offOverride{border-bottom:1px solid #dededb}
+.offOverride{padding:9px 0;font-size:12px}
+.offOverride button{padding:5px}
+.offPage input:invalid,.offSide input:invalid{border-color:#966237}
+@container(max-width:440px){
+ .offPage>.offPair,.offRow{grid-template-columns:minmax(0,1fr);gap:6px}
+ .offFilter{gap:6px}
+ .offFilter small{display:none}
+}
+
+.offGroups{margin:0;padding:0;min-inline-size:0;border:0}
+.offGroup{border-bottom:1px solid #ccc}
+.offGroup summary{padding:14px 0;font-size:14px;font-weight:600;cursor:pointer}
+.offGroup summary small{font-weight:400;margin-left:8px}
+.offGroup .offRow:last-child{border-bottom:0}
+.offGroup[open] summary{padding-bottom:5px}
+.offGroup .offRow{scroll-margin:80px 0 24px}
+.offDuration{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:10px;margin-top:14px;font-size:13px}
+.offFile>div:first-child{min-width:0}
+.offFile>div:last-child{flex-shrink:0;display:grid;gap:4px}
+.offConflict{border:1px solid #cec8bc;border-radius:12px;padding:14px;margin:12px 0;background:#fffdf5}
+.offConflict pre{white-space:pre-wrap;max-height:150px;overflow-y:auto;font-size:12px}
+.offConflict button{margin:4px 4px 4px 0}
+.offSide .offOverride>span{min-width:0}
+.offOverride small{white-space:nowrap}
+.offDuration .val{background:#fafafa}
+#officialDuration:invalid{border-color:#966237}
+@container(max-width:440px){
+ .offFile{flex-wrap:wrap}
+ .offFile>div:last-child{display:flex;flex-wrap:wrap}
+ .offPage .offPair,.offDuration{min-width:0}
+ .offFilter label{white-space:nowrap}
+}

@@ -1,0 +1,73 @@
+/* Unified chrome. The system acrylic is visible behind the top of both panes. */
+.desktopFrame{background:transparent}
+.desktopFrame .shell{
+ --header-height:44px;
+ --paper:linear-gradient(118deg,#fdfdfb,#f8f8f6 66%,#efefed);
+ background:transparent;box-shadow:none;backdrop-filter:none
+}
+/* A single surface stays behind both the fixed controls and the scrolling navigation. */
+.desktopFrame .shell::before{
+ content:"";position:absolute;inset:0 auto 0 0;width:var(--pane-nav);pointer-events:none;
+ background:linear-gradient(164deg,#22232799,#101114df 65%,#1a1b1ed9),#17181b96
+}
+.desktopFrame .shell>aside{
+ margin-top:var(--header-height);padding-top:8px;background:transparent
+}
+.desktopFrame .panel{background:transparent;border-radius:0}
+.desktopFrame .panel .content{background:var(--paper)}
+.desktopFrame .panel footer{background:linear-gradient(105deg,#f6f6f4,#f0f0ee)}
+.desktopFrame .panel header,.desktopFrame .shell::before{
+ backdrop-filter:blur(32px) saturate(164%);box-shadow:inset 0 1px #ffffff36
+}
+.desktopFrame .panel header,.glassTitle{user-select:none;touch-action:none;cursor:default}
+.desktopFrame .panel header{
+ padding-inline:18px 12px;gap:8px;font-size:13px;
+ background:linear-gradient(115deg,#ffffff8f,#f6f7f978 59%,#f7f8fb9b);
+ border-bottom:1px solid #1b1c201c;color:#191a1c
+}
+.desktopFrame .panel header .muted,.desktopFrame .panel header small{color:#393a3e;opacity:.85}
+.desktopFrame .panel header small{flex:none;margin-inline-end:4px}
+.desktopFrame .panel header .muted,.desktopFrame .panel header b{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.desktopFrame .panel header b{font-size:14px;font-weight:600}
+.desktopFrame .panel header button{height:30px;padding:0 10px;gap:6px;border-radius:8px}
+.desktopFrame .panel header>svg{opacity:.72}
+.glassTitle{
+ position:absolute;top:0;left:0;height:var(--header-height);width:var(--pane-nav);
+ display:flex;align-items:center;justify-content:space-between;
+ padding:0 15px 0 10px;color:#f9f9fb
+}
+.desktopFrame .glassTitle .brand{
+ gap:6px;pointer-events:none;margin:0;letter-spacing:-.42px;
+ font-size:15px;font-weight:600;text-shadow:0 1px 2px #0002
+}
+.glassTitle .brand img{width:23px;height:23px}
+.windowTools{display:flex;align-items:center}
+.glassTitle .windowTools button{
+ width:20px;height:28px;background:none;padding:0;border-radius:6px;
+ cursor:default;outline-offset:0;filter:none;transform:none;scale:1
+}
+.windowTools [data-window="close"]{--dot:#ff5f57;--symbol:#600000}
+.windowTools [data-window="minimize"]{--dot:#febc2e;--symbol:#7a4300}
+.windowTools [data-window="toggle_fullscreen"]{--dot:#28c840;--symbol:#034f09}
+.windowTools button span{
+ display:grid;place-items:center;width:12px;height:12px;border-radius:50%;background:var(--dot);
+ box-shadow:inset 0 0 0 .6px #0002,0 .5px 1.2px #0002;transition:background .13s
+}
+.glassTitle.inactive .windowTools:not(:hover,:focus-within) span{background:#cccdd1a6}
+.windowTools button svg{fill:none;stroke:var(--symbol);stroke-width:2;stroke-linecap:round;opacity:0}
+.windowTools [data-window="toggle_fullscreen"] svg{fill:var(--symbol);stroke:none}
+.windowTools:is(:hover,:has(:focus-visible)) button svg{opacity:1}
+.windowTools button:active span{filter:brightness(.82)}
+.windowTools button:focus-visible{outline:2px solid #fffd}
+@media(prefers-reduced-transparency:reduce){
+ .desktopFrame .panel header{background:#f2f3f5;backdrop-filter:none}
+ .desktopFrame .shell::before{background:#191a1d;backdrop-filter:none}
+}
+@media(prefers-reduced-motion:reduce){.windowTools button span{transition:none}}
+@media(forced-colors:active){
+ .desktopFrame .panel header,.desktopFrame .shell::before{background:Canvas;backdrop-filter:none}
+ .desktopFrame .panel header,.glassTitle{color:CanvasText}
+ .desktopFrame .panel header .muted,.desktopFrame .panel header small{opacity:1}
+ .windowTools button svg{opacity:1;stroke:ButtonText}
+ .windowTools [data-window="toggle_fullscreen"] svg{fill:ButtonText;stroke:none}
+}

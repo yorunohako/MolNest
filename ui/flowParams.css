@@ -1,0 +1,60 @@
+/* Scoped to the workflow editor. The parent controls its width and scrolling. */
+.flowParams{container-type:inline-size;min-width:0;--fp-line:#17191f1c;--fp-ink:#1d1e22;--fp-muted:#6c6f77;color:var(--fp-ink);font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
+.flowParams [hidden]{display:none!important}
+.flowParams .fpToolbar{display:flex;align-items:center;margin:18px 0 3px}
+.flowParams .fpSearch{display:flex;align-items:center;gap:8px;width:100%;height:35px;padding:0 11px;background:#f3f3f5;border:1px solid transparent;border-radius:10px;color:var(--fp-muted)}
+.flowParams .fpSearch:focus-within{border-color:#a6a8ae;background:#fff}
+.flowParams .fpSearch input{appearance:none;min-width:0;flex:1;margin:0;padding:0;border:0;outline:0;background:transparent;font:inherit;color:var(--fp-ink)}
+.flowParams .fpSearch output{flex:none;font-size:12px}
+.flowParams .fpGroup{min-width:0;margin:0;padding:0;border:0;border-bottom:1px solid var(--fp-line)}
+.flowParams .fpGroup:last-child{border-bottom:none}
+.flowParams summary{list-style:none;cursor:pointer;user-select:none}
+.flowParams summary::-webkit-details-marker{display:none}
+.flowParams summary:focus-visible{outline:2px solid #777b83;outline-offset:2px}
+.flowParams .fpGroup>summary{display:flex;align-items:center;gap:9px;min-height:50px;padding:13px 2px 13px 0;font-size:14px;font-weight:600;color:var(--fp-ink)}
+.flowParams .fpGroup>summary:after{content:"";height:7px;width:7px;margin:0 5px 3px auto;border-right:1.5px solid #737680;border-bottom:1.5px solid #737680;transform:rotate(-45deg);transition:transform .2s}
+.flowParams .fpGroup[open]>summary:after{transform:rotate(45deg)}
+.flowParams .fpGroupCount{font-size:12px;font-weight:400;color:var(--fp-muted)}
+.flowParams .fpGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px;padding-bottom:22px}
+.flowParams .fpEntry{position:relative;min-width:0;display:flex;flex-direction:column;align-items:stretch;overflow-wrap:anywhere}
+.flowParams .fpUnavailable>label{cursor:not-allowed;color:#777a80}
+.flowParams .fpUnavailable .fpControl{cursor:not-allowed;background:#ebebed;border-color:#e0e0e3;box-shadow:none}
+.flowParams .fpUnavailable .fpControl :disabled{pointer-events:none;color:#73757a;-webkit-text-fill-color:#73757a}
+.flowParams .fpControl option:disabled{color:#8b8b90}
+.flowParams .fpControl[tabindex]:focus-visible{outline:2px solid #74767e;outline-offset:2px}
+.flowParams .fpEntry .fpClear{align-self:flex-start;padding:3px 0;color:#a33424;font-size:12px}
+.flowParams .fpEntry>label{display:block;padding:0 23px 0 1px;min-height:20px;margin:0 0 7px;font-size:13px;font-weight:500;line-height:20px;color:#44464d;cursor:text}
+.flowParams .fpControl{display:flex;align-items:center;position:relative;min-width:0;height:41px;border:1px solid #d9dade;border-radius:10px;background:#fdfdfd;box-shadow:0 1px 2px #0e111905;transition:border-color .16s,box-shadow .16s}
+.flowParams .fpControl:hover{border-color:#a9abb0}
+.flowParams .fpControl:focus-within{border-color:#888b93;background:#fff;box-shadow:0 0 0 3px #1b1c2110}
+.flowParams .fpControl:has([aria-invalid="true"]){border-color:#b44837;background:#fffafa}
+.flowParams .fpControl input,.flowParams .fpControl select{appearance:none;min-width:0;width:100%;height:100%;border:0;border-radius:inherit;background:transparent;box-shadow:none;margin:0;padding:0 11px;font:inherit;font-size:14px;font-weight:500;color:var(--fp-ink);outline:none;text-overflow:ellipsis}
+.flowParams .fpControl input::placeholder,.flowParams .fpControl select:has(option[value=""]:checked){font-weight:400;color:var(--fp-muted);opacity:1}
+.flowParams .fpControl input::-webkit-inner-spin-button{appearance:none}
+.flowParams .fpControl select{cursor:pointer;padding-right:30px}
+.flowParams .fpControl option{font-weight:400;color:var(--fp-ink);background:#fff}
+.flowParams .fpChoice:after{content:"";position:absolute;right:13px;top:calc(50% - 5px);pointer-events:none;width:6px;height:6px;border-right:1.5px solid #656871;border-bottom:1.5px solid #656871;transform:rotate(45deg)}
+.flowParams .fpControl em{flex:none;padding-right:11px;white-space:nowrap;font-size:12px;font-weight:400;font-style:normal;color:var(--fp-muted)}
+.flowParams .fpHelp>summary{display:grid;place-items:center;position:absolute;right:0;top:0;width:20px;height:20px;color:#797c83;font:600 12px/1 Georgia,serif;border-radius:50%}
+.flowParams .fpHelp>summary:before{content:"";position:absolute;inset:3px;border-radius:50%;border:1px solid currentColor}
+.flowParams .fpHelp>summary:hover,.flowParams .fpHelp[open]>summary{color:#17191f;background:#eff0f2}
+.flowParams .fpHelp>div{margin-top:7px;padding:10px 11px;background:#f5f5f6;border-radius:9px;user-select:text;color:#53565f;font-size:12px}
+.flowParams .fpHelp p{margin:5px 0 0;font-size:inherit;line-height:1.6}
+.flowParams code{font:12px/1.5 Consolas,monospace;color:#565a64;user-select:text;word-break:break-word}
+.flowParams .fpKey{display:none;margin-top:4px}
+.flowParams.fpSearching .fpHelp:not([open])+.fpKey{display:block}
+.flowParams .fpError:not(:empty){margin:5px 0 0;color:#a33424;font-size:12px}
+.flowParams .fpEmpty{margin:22px 0;color:var(--fp-muted);text-align:center}
+@container (max-width:530px){
+  .flowParams .fpGrid{gap:14px 14px;padding-bottom:18px}
+  .flowParams .fpControl{height:37px}
+  .flowParams .fpControl input,.flowParams .fpControl select{font-size:13px;padding-left:9px}
+  .flowParams .fpControl em{font-size:11px;padding-right:9px}
+  .flowParams .fpGroup>summary{min-height:45px;padding-block:11px}
+}
+@container (max-width:389px){
+  .flowParams .fpGrid{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){
+  .flowParams .fpControl,.flowParams .fpGroup>summary:after{transition:none}
+}

@@ -1,0 +1,42 @@
+/* Transparent hit areas leave the existing one-pixel rules at rest. Keep most
+   of the target on the right to avoid covering the editor's scrollbar. */
+.paneDivider{position:absolute;z-index:13;top:var(--header-height);bottom:var(--footer-height);width:10px;cursor:col-resize;touch-action:none;outline:0}
+.paneDivider[data-divider=nav]{top:0;bottom:0;left:calc(var(--pane-nav) - 4px)}
+.paneDivider[data-divider=steps]{right:calc(var(--pane-steps) + var(--pane-inspector) - 7px)}
+.paneDivider[data-divider=inspector]{right:calc(var(--pane-inspector) - 7px)}
+.paneDivider:before{content:"";position:absolute;inset:0 auto 0 2px;width:2px;opacity:0;background:#1f222777;transition:opacity .14s}
+.paneDivider[data-divider=nav]:before{left:3px;top:12px;bottom:12px;background:#8e9094}
+.paneDivider:hover:before,.paneDivider:focus-visible:before,.paneDivider.dragging:before{opacity:1}
+.paneDivider:focus-visible:before,.paneDivider.dragging:before{background:#55575a;width:3px}
+.paneDivider[data-divider=nav]:is(:focus-visible,.dragging):before{background:#a1a4a9}
+.shell.resizing,.shell.resizing *{cursor:col-resize!important;user-select:none!important}
+@media(prefers-reduced-motion:reduce){.paneDivider:before{transition:none}}
+/* Narrow columns are possible in a wide window as well. */
+.shell>aside{container:sidebar / inline-size}
+.shell .work{container:editor / inline-size}
+.shell .prop:not(.wfSplit),.wfInspector{container:inspector / inline-size}
+.wfRail{container:steps / inline-size;padding-inline:clamp(8px,calc(var(--pane-steps) * .2 - 24px),12px)}
+@container sidebar (max-width:168px){
+ .shell .brand{margin-inline:2px;gap:7px}
+ .shell .findMenu{padding-inline:9px;gap:6px}
+ .shell .nav{padding-inline:9px}
+}
+@container editor (max-width:505px){
+ .work .table{grid-template-columns:minmax(0,1fr) 118px 58px 30px}
+ .work .table>span:nth-child(2){display:none}
+ .work .bar,.work .head{flex-wrap:wrap}
+ .work h2,.work .card b{min-width:0;overflow-wrap:anywhere}
+ .work .tabs button{padding-inline:6px}
+}
+@container inspector (max-width:222px){
+ .xyz{gap:3px}
+ .xyz input{padding:7px 4px}
+ .wfOverview .wfDuration input{font-size:27px}
+ .wfOverview .wfCard{padding:13px}
+ .wfOverview h2{font-size:17px}
+}
+@container steps (max-width:162px){
+ .wfRail .wfMode button{padding:4px 6px}
+ .wfRail .wfAdd button{font-size:12px}
+ .wfRail .wfRailEnd p{font-size:11px}
+}

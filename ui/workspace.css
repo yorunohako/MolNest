@@ -1,0 +1,129 @@
+.shell .brand{margin-bottom:16px}.findMenu{transition:background .18s;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;background:#ffffff10;box-shadow:inset 0 0 0 1px #ffffff12;color:#dedede;border-radius:9px;width:100%}.findMenu:hover{background:#ffffff1f}.findMenu kbd{margin-left:auto;font:11px system-ui;opacity:.76}
+dialog.finder{width:min(610px,89vw);padding:14px;background:#fafaf9f9;border-radius:20px}
+.query{display:flex;align-items:center;gap:10px;padding:1px 2px 10px 10px;border-bottom:1px solid #0001}.query input{flex:1;font-size:17px;outline:none;min-width:0}.query button{color:#777}
+#matches{overflow:auto;max-height:min(53vh,460px);padding:6px 0;scrollbar-width:thin}
+#matches button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:14px;padding:11px 12px;overflow-wrap:anywhere;transition:none}
+#matches small,#findCount{font-size:12px;color:#717174}#matches small{flex-shrink:0}#matches button.current{background:#252527;color:white}#matches button.current small{color:#cbcbcd}#findCount{display:block;border-top:1px solid #0001;padding:12px 8px 0}
+.runItem .row,.prop .row{flex-wrap:wrap;gap:6px}.runItem strong{max-width:100%;overflow-wrap:anywhere}.stageList{border-top:1px solid #0001;border-bottom:1px solid #0001;margin:10px 0;padding-block:4px}.runItem .stat{flex-wrap:wrap;font-size:13px}
+.health{background:#00000005;border:1px solid #0001;border-radius:13px;padding:12px 15px;margin:12px 0}.health .hint{font-size:13px;margin:5px 0;white-space:normal}.health .warning{margin:6px 0}.health .accept{display:block;font-weight:600;padding-block:6px}
+dialog:has(.health){width:min(580px,90vw);max-height:86vh;overflow:auto;scrollbar-width:thin}
+dialog:has(.health)>.row:last-child{position:sticky;bottom:0;padding:10px 0;background:#fafafaef;backdrop-filter:blur(16px)}
+@media(max-height:720px){.shell .brand{margin-bottom:9px}.shell .findMenu{padding-block:6px;margin-bottom:5px}}
+
+.jobTabs{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0 18px}
+.jobTabs button{padding:6px 9px;border-radius:9px;font-size:13px;white-space:nowrap}
+.jobTabs button[aria-pressed=true]{background:#262628;color:white}
+.jobTabs small{font-variant-numeric:tabular-nums;opacity:.76}
+.jobHead{font-size:14px;color:#55555b;margin:20px 0 8px}
+.jobActions,.jobControls{margin-top:12px;font-size:13px}
+.jobActions{container:job-actions / inline-size;display:grid;gap:8px;grid-template-columns:minmax(max-content,1fr) minmax(0,1fr)}
+.jobFiles,.jobManage,.jobControls{display:flex;gap:8px}
+.jobManage{justify-self:end}
+.jobControls{flex-wrap:wrap}
+.runItem .fold .row{gap:8px;font-size:13px}
+.runItem .fold .row button{margin-left:0;min-height:32px;padding:5px}
+.runItem .fold .row button:focus-visible{outline-offset:-2px}
+.runItem :is(.jobActions,.jobControls,.jobOutput) button{
+ margin-left:0;min-height:32px;line-height:1.4;padding:5px 8px;gap:6px;border-radius:8px;white-space:normal;overflow-wrap:anywhere
+}
+.jobFile,.jobManage button,.jobProjectList button{border:1px solid #20202620;background:#17171c06;color:#343438}
+.jobFile:hover,.jobManage button:hover,.jobProjectList button:hover{background:#17171c0e;border-color:#2020263b}
+.jobFile .jobChevron{color:#65656a}
+.jobManage .jobRemove{color:#636368;border-color:transparent;background:transparent}
+.jobManage .jobPurge{color:#942d26;border-color:#962e2930;background:transparent}
+.jobManage :is(.jobRemove,.jobPurge):hover{color:#8f2822;border-color:#962e2938;background:#9e20100c}
+:is(.jobActions,.jobControls,.jobOutput,.jobProjects) button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* Flatten both groups into one grid on narrow cards. Keep the two recovery actions together. */
+@container job-actions (width < 40em){
+ .jobFiles,.jobManage{display:contents}
+ .jobFiles:has(> :last-child:nth-child(odd)):not(:has(+ .jobManage .jobRemove)) > :first-child,
+ .jobFiles:has(> :last-child:nth-child(even)) + .jobManage .jobRemove{grid-column:1/-1}
+}
+@container job-actions (width < 22em){
+ .runItem .jobActions button{gap:4px;padding-inline:6px}
+}
+@container job-actions (width < 17em){
+ .jobActions button{grid-column:1/-1}
+}
+.jobProjectList{display:grid;gap:8px;margin-top:12px;padding:4px;max-height:min(50vh,420px);overflow:auto;scrollbar-width:thin}
+.jobProjectList button{justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere}
+/* One flush heading, then two levels for disclosures and their details. */
+.card.runItem{container:job-card / inline-size;--job-indent:16px;border-bottom:2px solid #25262a66;padding-block:16px}
+@container job-card (width < 480px){
+ .runItem>*{--job-indent:8px}
+}
+.runItem>.hint{padding-inline-start:calc(2 * var(--job-indent))}
+.runItem>:is(.jobDetails,.mnVerify,.section){padding-inline-start:var(--job-indent)}
+.runItem>:is(.jobActions,.jobControls,.jobResults){margin-inline-start:var(--job-indent)}
+.runItem .jobResults .hint,.runItem .stageList,.runItem>.section .fold>div,
+.runItem>.mnVerify>:is(p,.mnVPlots){padding-inline-start:var(--job-indent)}
+.runItem>.mnVerify>table{margin-inline-start:var(--job-indent);width:calc(100% - var(--job-indent))}
+.runItem .taskTitle{font-size:16px;letter-spacing:-.2px}
+.runItem .hint,.runItem .warning{overflow-wrap:anywhere}
+.runItem .jobDetails{margin:8px 0;font-size:13px}
+.runItem .jobDetails summary{cursor:pointer;color:#505056;padding:5px 0}
+
+dialog:has(.purgePaths) #yes{background:#962e29;color:#fff}
+.purgePaths{overflow-wrap:anywhere;max-height:22vh;overflow:auto}
+
+.jobTabs+ .row:has([data-op="open"]){flex-wrap:wrap;gap:6px;margin:-6px 0 14px}
+.jobTabs+ .row:has([data-op="open"]) .hint{flex:1 1 220px;margin:0}
+.jobResults{margin:12px 0;overflow-wrap:anywhere;container:job-results / inline-size}
+.jobResults section{padding:9px 0;border-top:1px solid #2222}
+.jobResults section:last-child{border-bottom:1px solid #2222}
+.jobResults .hint{margin:3px 0;font-size:12px}
+.jobResults .stat{gap:4px 12px;margin:0}
+.jobResults .stat .muted{color:#303034;font-weight:600}
+.jobOutput{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:6px;font-size:13px;color:#414148}
+.jobOutput+.jobOutput,.jobResults .hint+.jobOutput{margin-top:6px}
+.jobOutput .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:8px}
+@container job-results (width < 17em){
+ .jobOutput .row{grid-template-columns:minmax(0,1fr)}
+}
+/* Share both action columns across the task. Only structure rows have a library action. */
+@supports (grid-template-columns:subgrid){
+ .jobResults:has(.jobOutput){display:grid;grid-template-columns:minmax(0,1fr) max-content max-content;column-gap:8px}
+ .jobResults:has(.jobOutput)>section{display:grid;grid-column:1/-1;grid-template-columns:subgrid}
+ .jobResults section>*{grid-column:1/-1}
+ @container job-results (min-width:26em){
+  .jobOutput{grid-template-columns:subgrid}
+  .jobOutput .row{display:contents}
+ }
+}
+
+
+/* The independent analyses share the task heading and align on one action column. */
+.jobBatch{container:batch-results / inline-size;margin:12px 0 4px var(--job-indent,0px);font-size:13px;overflow-wrap:anywhere}
+.jobBatch>.row{gap:8px;flex-wrap:wrap;margin:10px 0}
+.jobBatch button{margin-left:0;padding:5px 9px;border-radius:8px;min-height:32px}
+.jobAnalysis{display:grid;grid-template-columns:minmax(0,1fr) 100px;column-gap:16px;padding-block:8px;border-top:1px solid #2222;align-items:start}
+.jobAnalysis:last-of-type{border-bottom:1px solid #2222}
+.jobAnalysis>button{margin-top:3px}
+.jobAnalysis>details>summary{display:grid;grid-template-columns:12px minmax(0,1fr) max-content;gap:2px 8px;cursor:pointer;align-items:center;border-radius:6px;padding:2px 0}
+.jobAnalysis>details>summary:before{content:"";width:6px;height:6px;border:solid #68686d;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-left:2px}
+.jobAnalysis>details[open]>summary:before{transform:rotate(135deg)}
+.jobAnalysis>details>summary:hover{background:#00000005}
+.jobAnalysis>details>summary>span{font-size:12px;color:#535358}
+.jobAnalysis>details>summary>.jobIssue{color:#962e29;font-weight:600}
+.jobAnalysis>details>summary>small{grid-column:2/-1;font-size:12px}
+.jobAnalysis>details>div{margin:4px 0 2px 20px;min-width:0}
+.jobAnalysis .hint{margin:4px 0;font-size:12px;overflow-wrap:anywhere}
+.jobAnalysis>details>div>button{margin-top:5px}
+.jobAnalysis>details[open]{grid-column:1/-1}
+.jobAnalysis:has(>button)>details[open]>summary{margin-inline-end:116px}
+.jobAnalysis>details[open]+button{grid-area:1/2;z-index:1}
+.jobAnalysis>details[open]:has(+button){grid-row:1}
+@container batch-results (width<24em){
+ .jobAnalysis{grid-template-columns:minmax(0,1fr);gap:5px}
+ .jobAnalysis:has(>button)>details[open]>summary{margin-inline-end:0}
+ .jobAnalysis>details[open]+button{grid-area:auto}
+ .jobAnalysis>button{margin:0 0 0 20px;justify-self:start}
+}
+
+/* The existing difference blend keeps this inset ring legible on either side of the moving plate. */
+aside button.nav:focus-visible{outline:2px solid #f4f4f6;outline-offset:-3px}
+@media(max-width:1140px){aside .sidebarTexture{opacity:.35}}
+@media(forced-colors:active){
+ aside .nav{mix-blend-mode:normal}
+ aside .nav[aria-current=page]{text-decoration:underline;text-underline-offset:3px}
+}
