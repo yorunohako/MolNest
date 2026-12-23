@@ -5,7 +5,6 @@
 /* Feedback remains legible when Windows motion or transparency is off. */
 .mnRing{width:18px;height:18px;display:block;flex:none;pointer-events:none;fill:none}
 .mnRing .mnPencil{stroke-width:1.55;opacity:.62}
-.mnRing .mnTrace{stroke-width:.78;opacity:.22}
 .mnRing .mnOrbit{transform-origin:16px 16px;animation:mnTurn 960ms linear infinite}
 .mnRing .mnCursor{stroke-width:2.65;animation:mnLight 960ms ease-in-out infinite}
 @keyframes mnTurn{to{transform:rotate(1turn)}}

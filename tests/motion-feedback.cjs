@@ -62,7 +62,7 @@ async function main(){
     return [getComputedStyle(orbit).transform,+getComputedStyle(cursor).opacity]
    })
    return {phases,width:el.getBoundingClientRect().width,still:!pencil.getAnimations().length,
-    outline:paths.every(p=>getComputedStyle(p).fill==='none')&&!el.querySelector('circle,rect')}
+    outline:paths.length===2&&paths.every(p=>getComputedStyle(p).fill==='none')&&!el.querySelector('circle,rect')}
   })
   assert.equal(drawing.width,16)
   assert(drawing.still&&drawing.outline)

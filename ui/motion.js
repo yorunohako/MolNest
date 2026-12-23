@@ -18,7 +18,6 @@
  // A stationary, slightly open pen stroke. Only the short inner mark moves.
  const ring='<svg class="mnRing" aria-hidden="true" focusable="false" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linecap="round">'+
   '<path class="mnPencil" d="M19.4 3.45C12.6 1.55 5.1 6.3 3.58 13.05C1.64 21.8 8.3 29.1 16.12 28.74C22.9 28.46 28.38 23.48 28.62 16.33C28.84 11.43 26.43 7.08 22.84 5.24"/>'+
-  '<path class="mnTrace" d="M4.24 17.8C4.67 22.52 9.15 27.68 15.42 27.94"/>'+
   '<g class="mnOrbit"><path class="mnCursor" d="M13.62 7.46Q16.65 6.53 19.84 8.14"/></g></svg>'
  const check='<svg class="mnCheck" aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="M2.6 8.2 6.3 12 13.6 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>'
  function saveState(state){
