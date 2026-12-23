@@ -16,6 +16,8 @@ MolNest 的五球四棍标识沿用[应用图标](../ui/molnest.png)。[浅色](
 
 [图解中的界面](images/guide/)来自 v0.2.10 的前端，蓝框和数字为教学标记。构建结果来自便携版的本地建模工具，配方使用 16 个乙醇和 320 个水分子。连接状态、文件对话框返回值、任务记录与核验数据使用演示数据。未调用 Materials Studio 计算。
 
+[0.3.0 动效演示](images/motion-030.gif)使用 MolNest 的同版界面代码离线渲染。连接与保存状态由演示页面触发，无实际项目或计算数据。
+
 ## 软件组件
 
 MS-MCP 的上游来源见[署名说明](../runtime/MS-MCP/NOTICE.md)。RDKit、NumPy、Tauri 等组件的许可与随附文件位置见[第三方声明](../release-tools/THIRD-PARTY.md)和[原生组件补充声明](../release-tools/native-notices.txt)。

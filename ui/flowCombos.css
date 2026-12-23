@@ -1,0 +1,11 @@
+.wfComboPreview ol{margin:0;padding:0 0 0 33px;border:1px solid #dddeda;background:#fff;border-radius:12px}
+.wfComboPreview li{padding:7px 12px 8px 3px;overflow-wrap:anywhere}
+.wfComboPreview li+li{border-top:1px solid #ededeb}
+.wfComboPreview li::marker{color:#666;font-variant-numeric:tabular-nums}
+.wfComboPreview li>div{display:flex;gap:6px;align-items:center}
+.wfComboPreview small,.wfComboPreview p,.wfComboIssues{font-size:13px;color:#626265}
+.wfComboPreview p{margin:6px 0}
+.wfComboIssues{margin-top:10px;overflow-wrap:anywhere}
+.wfComboIssues summary{cursor:pointer}
+.wfComboPreview .field{margin:9px 0 0}
+.wfComboPreview #wfSetScope{color:#3f4144;overflow-wrap:anywhere;user-select:text}

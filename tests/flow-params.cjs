@@ -9,15 +9,16 @@ const catalog=require('../runtime/MS-MCP/src/official.json')
 const ui=file=>path.join(app,'ui',file)
 
 async function check(){
- const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  try{
   const p=await browser.newPage({viewport:{width:930,height:880}})
+  await p.context().setOffline(true)
   p.setDefaultTimeout(5000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
   await p.setContent('<!doctype html><html lang="zh-CN"><body style="background:white;overflow:auto;padding:20px"><div id="editor" style="width:420px"></div></body></html>')
   for(const file of ['style.css','workspace.css','official.css','flowParams.css'])await p.addStyleTag({path:ui(file)})
-  for(const file of ['views.js','official.js','unified.js','flowParams.js'])await p.addScriptTag({path:ui(file)})
+  for(const file of ['views.js','official.js','unified.js','flowParams.js','msFit.js'])await p.addScriptTag({path:ui(file)})
   await p.evaluate(c=>{
    window.specs=c
    window.render=(module,task,settings={})=>{
@@ -133,8 +134,137 @@ async function check(){
   await render('CASTEP','GeometryOptimization')
   await p.evaluate(()=>document.querySelectorAll('details').forEach(item=>item.open=true))
   await checkWidth(420,'expanded')
+  // A populated forcefield must not filter the catalog. Exercise the actual
+  // offline request builder with an isolated, synthetic XSD. Never invoke MS.
+  await render('Forcite','Dynamics',{CurrentForcefield:'COMPASSIII',Ensemble3D:'NVE'})
+  const ff=field('CurrentForcefield')
+  const trigger=p.getByRole('button',{name:'展开力场列表'})
+  const list=p.getByRole('listbox',{name:'力场'})
+  const options=list.getByRole('option')
+  const names=['COMPASSIII','DaiKongLiLiu','Dreiding','FinnisSinclair','SuttonChen','Universal','ZhouJohnsonWadley','cvff','pcff']
+  assert(await trigger.isVisible(),'prefilled forcefield needs an unfiltered choice button')
+  await p.setViewportSize({width:480,height:390})
+  await trigger.click()
+  // A scroll event can arrive after the click that brought the field into view.
+  await ff.evaluate(el=>el.closest('.flowParams').dispatchEvent(new Event('scroll')))
+  assert.deepEqual(await options.allTextContents(),names)
+  const box=await list.boundingBox()
+  assert(box.y>=0&&box.y+box.height<=390&&box.x>=0&&box.x+box.width<=480)
+  await p.keyboard.press('ArrowDown')
+  await p.keyboard.press('Escape')
+  assert(!await list.isVisible())
+  assert(await ff.evaluate(el=>el===document.activeElement))
+  assert.equal((await getSettings()).CurrentForcefield,'COMPASSIII')
+  await ff.press('ArrowDown')
+  await ff.press('End')
+  await ff.press('Enter')
+  assert.equal((await getSettings()).CurrentForcefield,'pcff')
+  await p.setViewportSize({width:930,height:880})
+  const {checkWorkflow,workflowArgs}=await import('../runtime/flowEngine.mjs')
+  const tmp=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'ff-'))
+  const inputDocument=path.join(tmp,'atom.xsd')
+  const request=async()=>{
+   const step={id:'nve',module:'Forcite',task:'Dynamics',source:{input:0},settings:await getSettings()}
+   const plan={module:'Workflow',tasks:[step],components:[{inputDocument}],cores:1}
+   checkWorkflow(plan)
+   return (await workflowArgs(plan,step,{},tmp,{})).settings
+  }
+  try{
+   fs.writeFileSync(inputDocument,'<XSD><Atom3d ID="1" Components="O"/></XSD>')
+   for(const name of names){
+    await trigger.click()
+    assert.deepEqual(await options.allTextContents(),names)
+    await list.getByRole('option',{name,exact:true}).click()
+    assert.equal(await ff.inputValue(),name)
+    assert.deepEqual(await request(),{CurrentForcefield:name,Ensemble3D:'NVE'})
+   }
+   await ff.fill('/Models/LocalFF')
+   await trigger.click()
+   assert.deepEqual(await options.allTextContents(),names)
+   await ff.press('Tab')
+   assert(!await list.isVisible())
+   assert.equal((await request()).CurrentForcefield,'/Models/LocalFF')
+   await ff.fill('../LocalFF')
+   assert.match(await problem(),/力场/)
+   await assert.rejects(request(),/力场/)
+   await ff.fill('')
+   assert.deepEqual(await request(),{Ensemble3D:'NVE'})
+  }finally{fs.unlinkSync(inputDocument);fs.rmdirSync(tmp)}
+  await p.evaluate(()=>{
+   window.env={available:true,support:{tasks:{Forcite:{Dynamics:{state:'available',choices:{CurrentForcefield:['Dreiding','Universal']}}}}}}
+  })
+  await render('Forcite','Dynamics',{CurrentForcefield:'COMPASSIII'})
+  assert.equal(await ff.getAttribute('aria-invalid'),'true')
+  await trigger.click()
+  assert.equal(await options.count(),9)
+  assert.equal(await list.locator('[aria-disabled=true]').count(),7)
+  await ff.press('Home')
+  await ff.press('Enter')
+  assert.equal((await getSettings()).CurrentForcefield,'Dreiding')
+  assert.equal(await ff.getAttribute('aria-invalid'),'false')
+  await ff.fill('COMPASSIII')
+  assert.match(await p.locator('#flowField-CurrentForcefield-error').textContent(),/不支持/)
+  await p.evaluate(()=>{env.support.tasks.Forcite.Dynamics.missing=['CurrentForcefield']})
+  await render('Forcite','Dynamics')
+  assert(await ff.isDisabled()&&await trigger.isDisabled())
+  await p.evaluate(()=>{env.available=false})
+  await render('Sorption','AdsorptionIsotherm',{CurrentForcefield:'Universal'})
+  await trigger.click()
+  assert.deepEqual(await options.allTextContents(),['COMPASSIII','Dreiding','Universal','cvff','pcff'])
+  await p.locator('#flowSearch').click()
+  assert(!await list.isVisible())
+  // The legacy single-task page has a project fallback, unlike workflow steps.
+  await p.evaluate(()=>{
+   window.officialCatalog=specs
+   window.changed=()=>{}
+   window.m={choices:{Forcite:['Dynamics']},module:'Forcite',settings:{'Forcite.Dynamics':{CurrentForcefield:'Universal'}},forcefield:'COMPASSIII',quality:'Medium',cores:1}
+   document.getElementById('editor').innerHTML=officialView().join('')
+  })
+  const single=p.locator('[data-off-setting="CurrentForcefield"]')
+  await trigger.click()
+  assert.deepEqual(await options.allTextContents(),names)
+  await list.getByRole('option',{name:'Dreiding'}).click()
+  assert.equal(await p.evaluate(()=>officialState().settings.CurrentForcefield),'Dreiding')
+  await single.fill('')
+  assert.equal(await p.evaluate(()=>officialState().settings.CurrentForcefield),'COMPASSIII')
+  await p.evaluate(()=>{
+   env.available=true
+   env.support.tasks.Forcite.Dynamics.missing=[]
+   document.getElementById('editor').innerHTML=officialView().join('')
+  })
+  assert.equal(await single.getAttribute('aria-invalid'),'true','unsupported inherited project forcefield')
+  await single.fill('Universal')
+  assert.equal(await single.getAttribute('aria-invalid'),'false')
+  await single.fill('COMPASSIII')
+  assert.equal(await single.getAttribute('aria-invalid'),'true')
+  assert.match(await p.getByRole('alert').textContent(),/不支持/)
+  await assert.rejects(p.evaluate(()=>officialAction('officialJoin')),/不支持/)
+  // Simulate an older embedded engine with no native popover methods.
+  await p.evaluate(()=>{
+   delete HTMLElement.prototype.showPopover
+   delete HTMLElement.prototype.hidePopover
+   env.available=false
+  })
+  await p.setViewportSize({width:480,height:390})
+  await render('Forcite','Dynamics',{CurrentForcefield:'COMPASSIII',Ensemble3D:'NVE'})
+  assert(!await list.isVisible())
+  await trigger.click()
+  assert.deepEqual(await options.allTextContents(),names)
+  await list.getByRole('option',{name:'Universal'}).click()
+  assert.equal((await getSettings()).CurrentForcefield,'Universal')
+  await ff.press('ArrowDown')
+  await ff.press('End')
+  await ff.press('Enter')
+  assert.equal((await getSettings()).CurrentForcefield,'pcff')
+  await ff.fill('/Models/MyFF')
+  await trigger.click()
+  await ff.press('Escape')
+  assert(!await list.isVisible())
+  assert.equal((await getSettings()).CurrentForcefield,'/Models/MyFF')
+  await ff.fill('')
+  assert.deepEqual(await getSettings(),{Ensemble3D:'NVE'})
   assert.deepEqual(errors,[])
-  console.log('PASS',audit.taskCount,'tasks,',audit.fieldCount,'fields, Chinese names, search, help, presets, strict bounds, partial numbers, 420/820px')
+  console.log('PASS',audit.taskCount,'tasks,',audit.fieldCount,'fields, Chinese names, search, help, presets, strict bounds, partial numbers, 420/820px, NVE forcefield picker, fit, workflow arguments, project fallback, simulated missing Popover API')
  }finally{await browser.close()}
 }
 check().catch(e=>{console.error(e);process.exitCode=1})

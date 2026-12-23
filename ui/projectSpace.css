@@ -1,0 +1,13 @@
+.psPanel,.psTools,.psLocation,.psActions{min-width:0}
+.psPanel{padding:5px 0 2px}
+.psTools{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding:13px 0;margin:4px 0 12px;border-bottom:1px solid #17171b1c}
+.psTools .psLocation{flex:1 1 180px}
+.psLocation b,.psLinks b{font-size:13px;font-weight:600}
+.psPanel .hint,.psTools .hint,.psLinks .hint{margin:3px 0;line-height:1.55;overflow-wrap:anywhere}
+.psPanel .psLocation:not(:first-child){margin-top:15px}
+.psActions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.psPanel .psActions{margin:7px 0}
+.psActions button{padding:6px 9px;min-height:32px;font-size:13px}
+.psActions button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.psLinks{list-style:none;padding:0;margin:8px 0 16px;max-height:42vh;overflow:auto;scrollbar-width:thin}
+.psLinks li{padding:6px 0;overflow-wrap:anywhere;border-top:1px solid #17171b1c}

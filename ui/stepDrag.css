@@ -1,0 +1,21 @@
+/* A touch user can pan the list by its text or drag a number. */
+.wfStep > .wfPick{touch-action:pan-y}
+.wfStep > .wfPick > i{touch-action:none}
+.mn-step-dragging .wfList,.mn-step-dragging .wfList *{cursor:grabbing}
+.wfList.mnReordering{overflow-anchor:none;scroll-behavior:auto}
+.mnReordering .wfStep{
+ translate:0 var(--mn-shift,0);
+ transition:translate var(--mn-local,180ms) var(--mn-ease,ease-out)
+}
+.mnReordering .wfStep.mnLift{
+ position:relative;z-index:2;background:#fff;border-color:#2f303524;
+ box-shadow:0 8px 20px #0f121724,0 2px 5px #0f121716;
+ transition:box-shadow var(--mn-quick,100ms) var(--mn-ease,ease-out)
+}
+.mnLift > .wfPick:active{scale:1}
+.mnDropNote{
+ position:fixed;z-index:20;pointer-events:none;max-width:min(265px,calc(100vw - 16px));
+ padding:8px 12px;border-radius:11px;background:#252629f5;color:white;
+ font-size:12px;line-height:1.6;box-shadow:0 4px 12px #1112;
+ font-variant-numeric:tabular-nums
+}

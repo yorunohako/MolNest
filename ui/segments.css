@@ -1,0 +1,65 @@
+.segPanel{min-width:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.segSetup{border:0;margin:22px 0 0;padding:0;min-width:0;container-type:inline-size}
+.segSetup .row{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.segSetup .row button{font-size:13px;min-height:32px;padding:6px 10px}
+.segBridges,.segGuide{border-top:1px solid #24242327;padding-top:20px;margin-top:22px}
+#segOptions:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#ffffffc9;border:1px solid #27272523;border-radius:12px;padding:5px;margin:8px 0}
+#segOptions button{font-size:13px;text-align:left;white-space:normal;min-height:32px;padding:6px 9px}
+#segOptions button:last-child{margin-left:auto;color:#55575b;background:#2526290a}
+#segOptions button:not(:disabled):hover{background:#25262910;color:#17181a}
+.segPreset{margin-top:20px}
+.segFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) minmax(138px,1.25fr);align-items:end;gap:0 10px}
+.segFields.bridge{grid-template-columns:minmax(0,.8fr) repeat(2,minmax(0,1.2fr)) minmax(145px,1fr)}
+.segList{margin:12px 0 0;background:#fff9;border:1px solid #27272523;border-radius:14px}
+.segRow{padding:12px 14px}
+.segRow+.segRow,.segChoice+.segChoice{border-top:1px solid #25252419}
+.segLine{display:flex;align-items:center;gap:4px}
+.segLine b{margin-right:auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.segOrdinal{display:grid;place-items:center;width:22px;height:22px;background:#28292b;color:#fff;border-radius:50%;flex:none;font-size:11px;font-weight:600;margin-right:5px}
+.segPath{margin:3px 0 0;font-size:12px;color:#636467;user-select:text}
+.segSetup .segMini{flex:none;display:inline-grid;place-items:center;background:transparent;border:none;color:#58595b;padding:0;font-size:16px;line-height:1;width:28px;height:28px;min-height:28px;border-radius:50%}
+.segSetup .segMini:not(:disabled):hover{background:#17181a0c}
+.segSetup .segMini:last-child:not(:disabled):hover{color:#ac2520;background:#c3271e10}
+.segPanel details{font-size:13px;margin-top:8px}
+.segPanel summary{cursor:pointer;color:#444548;width:fit-content}
+.segTiming,.segAtoms,.segAtoms>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:end;min-width:0}
+.segAtoms{grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,2fr));gap:16px}
+.segCutoff{max-width:240px}
+.segSetup .field{font-size:12px;min-width:0;margin:9px 0 0}
+.segSetup .val{width:100%;padding:7px 8px;min-width:0;font-variant-numeric:tabular-nums}
+.segSetup input[type=number]::-webkit-inner-spin-button{appearance:none}
+.segSetup textarea.val{display:block;font:inherit;font-size:14px;resize:vertical;max-height:180px}
+.segSetup :user-invalid,.segSetup input:not([required]):invalid{border-color:#b2413d}
+.segReport .stat{gap:8px;align-items:baseline}
+.segReport .stat b{text-align:right;min-width:0}
+.segReport h3{margin-top:16px}
+.segGuide h3{margin-top:0}
+.segHero{margin:12px 0 0;font-size:26px;font-weight:650;letter-spacing:-.5px}
+.segMetric{border-top:1px solid #23242222;margin-top:8px;padding-top:12px}
+.segMetric .stat{flex-wrap:wrap;column-gap:8px;row-gap:2px}
+.segMetric .stat b{margin-left:auto}
+.segReport .stat span{min-width:0;flex-shrink:1}
+.segLocation{margin:16px 0}
+.segLocation button{width:100%}
+.segLocation .hint{font-size:12px;line-height:1.45}
+.segChoices{max-height:42vh;overflow:auto;padding:0 6px;margin:8px 0}
+.segChoice{display:flex;gap:10px;align-items:center;padding:10px 0;cursor:pointer;overflow-wrap:anywhere}
+.segChoice input{flex:none;accent-color:#252527}
+.segChoice .hint{margin-top:3px}
+@container (max-width:590px){
+ .segFields.bridge{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width:465px){
+ .segAtoms{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+ .segAtoms>.field{grid-column:1/-1}
+ .segSetup .row h2{flex-basis:100%}
+ .segSetup .row .push{margin-left:0}
+ .segFields.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .segFields.pair .field:last-child{grid-column:1/-1}
+ #segOptions:not([hidden]){display:grid;grid-template-columns:1fr}
+ #segOptions button:last-child{margin-left:0}
+}
+@container (max-width:330px){
+ .segTiming,.segAtoms,.segFields.bridge{grid-template-columns:minmax(0,1fr)}
+ .segRow{padding:10px}
+}

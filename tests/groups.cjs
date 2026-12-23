@@ -3,7 +3,11 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
 const {spawnSync}=require('node:child_process')
 const {test}=require('node:test')
-const {researchArgs}=require('../runtime/research.mjs')
+const {researchArgs,trajectoryBatchArgs,checkResearch,groupSummary}=require('../runtime/research.mjs')
+const {groupCode}=require('../runtime/MS-MCP/src/trajectoryGroups.js')
+const recipe=(changes={})=>JSON.stringify({key:"personal/solvent'Q.xsd",hash:'1'.repeat(64),formula:'H2O',element:'O',count:2,signature:'a'.repeat(64),...changes})
+const recipeA={groupA:'Recipe',selectionA:recipe()}
+const recipeB={groupB:'Recipe',selectionB:recipe({key:'personal/acid.xsd',formula:'C2HO3',element:'',count:1})}
 const perl=process.env.MOLNEST_TEST_PERL||'perl'
 
 function fixture(t){
@@ -12,7 +16,9 @@ function fixture(t){
  const root=dir.path,bin=path.join(root,'etc/Scripting/bin')
  const env={...process.env,MS_INSTALL_ROOT:root,LOCALAPPDATA:root,MS_MCP_WORK_ROOT:root,MS_MCP_PROJECT_ROOT:path.join(root,'ms'),MS_MCP_DASHBOARD_AUTOSTART:'0',MS_MCP_DASHBOARD_AUTO_OPEN:'0'}
  fs.mkdirSync(bin,{recursive:true})
- for(const n of ['test.xtd','test.trj','variable.xtd','variable.trj'])fs.writeFileSync(path.join(root,n),'fixture')
+ for(const base of ['test','variable','bad-atom-count','missing-count','duplicate-count']){
+  for(const ext of ['xtd','trj'])fs.writeFileSync(path.join(root,base+'.'+ext),'fixture')
+ }
  fs.writeFileSync(path.join(bin,'RunMatScript.bat'),[
   '@echo off','if not "%1 %2 %4"=="-project -np trajectory" exit /b 3',
   'if not exist input.trj exit /b 4','mkdir trajectory_Files\\Documents',
@@ -29,7 +35,11 @@ function mockLauncher(){
  const variable=inputDocument==='variable.xtd'?'1':'0'
  const r=spawnSync(perl,['-f','-'],{input:body,env:{SystemRoot:process.env.SystemRoot,PATH:process.env.PATH,LANG:'C',LC_ALL:'C',MOCK_VARIABLE:variable},windowsHide:true,encoding:'utf8'})
  if(r.error)throw r.error
- fs.writeFileSync('trajectory.pl.out',r.stdout)
+ let output=r.stdout
+ if(inputDocument==='bad-atom-count.xtd')output=output.replace(/MOLNEST_GROUP_A=\d+/,'MOLNEST_GROUP_A=1')
+ if(inputDocument==='missing-count.xtd')output=output.replace(/MOLNEST_MOLECULES_A=\d+/,'')
+ if(inputDocument==='duplicate-count.xtd')output+='MOLNEST_MOLECULES_A=1\n'
+ fs.writeFileSync('trajectory.pl.out',output)
  if(r.stderr)console.error(r.stderr)
  process.exitCode=r.status??1
 }
@@ -48,6 +58,60 @@ function checkInputs(){
   {analysis:'HydrogenBonds',groupA:'Water',groupB:'All'},
   {analysis:'HydrogenBonds',minAngle:181}
  ])assert.throws(()=>query(args))
+}
+
+function checkRecipes(t){
+ const {root}=fixture(t)
+ const source=path.join(root,'test.xtd')
+ const query=selectionA=>researchArgs('trajectory',{analysis:'MSD',source,groupA:'Recipe',selectionA})
+ const args=query(recipe())
+ assert.deepEqual(args.parameters,{analysis:'MSD',...recipeA})
+ const batch=trajectoryBatchArgs({research:{trajectory:{source}},trajectoryPlan:{items:[{analysis:'RDF',...recipeA,...recipeB}]}})
+ checkResearch({...batch,resultsDir:root})
+ assert.equal(batch.tasks[0].parameters.selectionB,recipeB.selectionB)
+ for(const bad of ['','{}','null','bad',...[
+   {key:''},{key:'bad\nname'},{hash:'ab'},{signature:'bad'},{count:0},{count:1.5},{count:'2'},{element:'Ca'},
+   {formula:'OH2'},{formula:"H2O' ; die"},{element:"O' ; die"},{formula:'H2O',extra:1}
+ ].map(recipe)])assert.throws(()=>query(bad))
+ const generated=groupCode(args.parameters).prepare
+ assert.doesNotMatch(generated,/personal|solvent|1{64}|a{64}/)
+ const pair=other=>researchArgs('trajectory',{analysis:'RDF',...recipeA,groupB:'Recipe',selectionB:recipe(other)})
+ assert.doesNotThrow(()=>pair({element:''}))
+ for(const bad of [{key:'personal/isomer.xsd'},{hash:'6'.repeat(64)},{count:1},{signature:'b'.repeat(64)}]){
+  assert.throws(()=>pair(bad))
+ }
+ const summary=groupSummary(batch.tasks[0].parameters,{groupCounts:{A:2,B:6},recipeCounts:{A:2,B:1}})
+ assert.match(summary,/solvent'Q.*H2O.*O.*2 个分子.*2 个原子.*acid.*C2HO3.*1 个分子.*6 个原子/)
+ assert.doesNotMatch(summary,/signature|personal|1{64}|a{64}/)
+ assert.throws(()=>checkResearch({...args,parameters:{...args.parameters,selectionA:'{}'},resultsDir:root}))
+}
+
+async function checkRecipeSource(t){
+ const {compute,runJob}=await import('../runtime/compute.mjs')
+ const {trajectoryStamp}=require('../runtime/outputs.mjs')
+ const {root}=fixture(t)
+ const source=path.join(root,'test.xtd')
+ const before=trajectoryStamp(source)
+ const args={...researchArgs('trajectory',{analysis:'MSD',source,...recipeA}),cores:1,logMode:'merged',
+  resultsDir:root,name:'mock',recipeTrajectory:before}
+ fs.appendFileSync(path.join(root,'test.trj'),'changed')
+ const install=process.env.MS_INSTALL_ROOT
+ process.env.MS_INSTALL_ROOT=root
+ try{
+  assert.equal((await compute('environment',{},root)).installRoot,root)
+  // A deliberately wrong XTD digest also guarantees no dispatch if this check regresses.
+  await assert.rejects(compute('submit',{...args,fingerprints:{[source]:'9'.repeat(64)}},root),/轨迹.*变化/)
+ } finally{
+  if(install===undefined)delete process.env.MS_INSTALL_ROOT
+  else process.env.MS_INSTALL_ROOT=install
+ }
+ // Single saved selections must recheck the staged XTD/TRJ after queueing.
+ fs.writeFileSync(path.join(root,'status.json'),JSON.stringify({workDir:root,jobDir:root}))
+ fs.writeFileSync(path.join(root,'request.json'),JSON.stringify({...args,trajectorySnapshots:{'test.xtd':before}}))
+ let called=false
+ await runJob(root,async()=>({call:async()=>{called=true;throw Error('unexpected dispatch')},close(){}}))
+ assert.match(JSON.parse(fs.readFileSync(path.join(root,'status.json'),'utf8')).error,/暂存轨迹已变化/)
+ assert.equal(called,false)
 }
 
 async function checkMCP(t){
@@ -78,6 +142,25 @@ async function checkMCP(t){
   return {...d,rows}
  }
  const count=async(task,a,groups)=>{const r=await run(task,a);assert.deepEqual(r.groupCounts,groups);return r}
+ for(const analysis of ['HydrogenBonds','RDF','Coordination','MSD','Diffusion']){
+  const pair=!['MSD','Diffusion'].includes(analysis)
+  const r=await count(analysis,pair?{...recipeA,...recipeB}:recipeA,pair?{A:2,B:6}:{A:2})
+  assert.deepEqual(r.recipeCounts,pair?{A:2,B:1}:{A:2})
+  if(analysis==='HydrogenBonds')assert.equal(r.rows[0],'1,3,2,1,0,4')
+  else{
+   const log=fs.readFileSync(path.join(r.jobDir,'trajectory.pl.out'),'utf8')
+   assert.match(log,/MOCK_ATOMS (MSD|RDF)SetA=1,4$/m)
+   if(pair)assert.match(log,/MOCK_ATOMS RDFSetB=7,8,9,10,14,15$/m)
+  }
+ }
+ await count('RDF',{...recipeA,groupB:'Set',selectionB:'Acid'},{A:2,B:6})
+ await count('MSD',{...recipeA,selectionA:recipe({formula:'Ca',element:'Ca',count:1})},{A:1})
+ await run('MSD',{...recipeA,selectionA:recipe({count:1})},/Group A.*2.*1|分组 A.*2.*1/)
+ await run('RDF',{...recipeA,...recipeB,selectionB:recipe({key:'personal/ion.xsd',formula:'Na',element:'',count:1})},/Group B.*0.*1|分组 B.*0.*1/)
+ for(const source of ['bad-atom-count','missing-count','duplicate-count']){
+  await run('MSD',{...recipeA,inputDocument:source+'.xtd'},/核实.*分组 A/)
+ }
+ await run('HydrogenBonds',{...recipeA,...recipeB,selectionA:recipe({element:'H'})},/heavy atoms|重原子/)
  await count('RDF',{groupA:'Element',selectionA:'Ca',groupB:'CarboxylO'},{A:1,B:2})
  const ab=await count('Coordination',{groupA:'Range',selectionA:'1, 2-3, 3-4',groupB:'WaterO',binWidth:0.1},{A:4,B:2})
  // Mock gAB=3, NB=2, V=1000. Reading gAA instead gives one third this number.
@@ -137,15 +220,21 @@ async function checkMCP(t){
 async function checkGUI(t){
  const {chromium}=require('playwright')
  const {root,env}=fixture(t),file=path.join(root,'group.molp')
+ // Mirror the Perl fixture for the real project-side XTD and library checks.
+ const atoms='O H H O H H O C O C O O Ca O H'.split(' ').map((s,i)=>
+  '<Atom3d ID="'+(i+1)+'" UserID="'+(i+1)+'" Components="'+s+'" XYZ=".1,.2,.3"/>')
+ const bonds=['1,2','1,3','4,5','4,6','7,8','8,9','8,10','11,12','10,14','14,15'].map(pair=>'<Bond Connects="'+pair+'"/>')
+ fs.writeFileSync(path.join(root,'test.xtd'),'<XSD>'+atoms.join('')+bonds.join('')+
+  '<SpaceGroup GroupName="P1" AVector="10,0,0" BVector="0,10,0" CVector="0,0,10"/><Trajectory Type="trj" End="7"/></XSD>')
  function rpc(method,params={}){
    const r=spawnSync(process.execPath,['runtime/server.mjs'],{input:JSON.stringify({method,params}),env,windowsHide:true,encoding:'utf8'})
    const answer=JSON.parse(r.stdout)
    if(!answer.ok)throw Error(answer.error)
    return answer.data
  }
- const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+ const b=await chromium.launch({...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'}),headless:true})
  try{
-  const page=await b.newPage({viewport:{width:940,height:620}})
+  const page=await b.newPage({viewport:{width:940,height:620},offline:true})
   page.setDefaultTimeout(6000)
   const errors=[];page.on('pageerror',e=>errors.push(e.message))
   await page.exposeFunction('bridge',(cmd,{method,params}={})=>{
@@ -165,9 +254,11 @@ async function checkGUI(t){
   const field=k=>page.locator('[data-key="research.trajectory.'+k+'"]')
   await field('groupA').selectOption('Element')
   await field('selectionA').fill('Ca')
+  await field('groupA').selectOption({label:'更多结构筛选…'})
+  assert.equal(await field('selectionA').inputValue(),'Ca')
   await field('groupA').selectOption('WaterO')
   assert.equal(await field('selectionA').count(),0)
-  await page.click('[data-group-preset="0"]')
+  await field('groupA').selectOption('Water')
   await field('groupB').selectOption('Fragment')
   await field('selectionB').fill('7')
   await field('minAngle').fill('120')
@@ -183,6 +274,40 @@ async function checkGUI(t){
   const opts=JSON.parse(fs.readFileSync(path.join(j.nativeDir,'trajectory.json'),'utf8'))
   assert.equal(opts.groupA,'Water');assert.equal(opts.groupB,'Fragment');assert.equal(opts.minAngle,120)
   assert.equal(rpc('open',{file}).project.research.trajectory.selectionB,'7')
+  const key='builtin/HOH.xsd'
+  const [{hash}]=rpc('inspect',{keys:[key]})
+  await page.evaluate(ref=>{m.components=[ref];changed()},{key,hash,count:2})
+  await op('goto:8')
+  const preview=rpc('recipeGroups',{project:await page.evaluate(()=>m),file})
+  assert.equal(preview.choices[0]?.error,undefined,preview.warning)
+  assert.equal(preview.choices[0]?.matched,2,preview.warning)
+  await field('groupA').selectOption('Recipe')
+  const picker=page.locator('[data-recipe-side="A"]')
+  await picker.locator('[data-recipe-key]').selectOption(key)
+  await picker.locator('[data-recipe-element]').selectOption('O')
+  await page.waitForFunction(()=>document.querySelector('[data-recipe-side="A"] [role="status"]')?.textContent.includes('2 个分子 · 2 个原子'))
+  await page.click('[data-op="runAnalysis"]')
+  await page.waitForSelector('dialog[open]')
+  const review=await page.locator('dialog').textContent()
+  assert.match(review,/水.*H2O.*仅 O/)
+  assert.doesNotMatch(review,/signature|builtin\//)
+  await page.click('#yes');await wait()
+  let next
+  for(let n=0;n<24;n++){
+   next=rpc('jobs').find(row=>row.id!==j.id)
+   if(next?.finishedAt)break
+   await page.waitForTimeout(200)
+  }
+  assert.equal(next?.status,'completed',JSON.stringify(next))
+  const staged=JSON.parse(fs.readFileSync(path.join(next.workDir,'request.json'),'utf8'))
+  assert.equal(staged.snapshots['source.xtd'],require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(root,'test.xtd'))).digest('hex'))
+  assert.deepEqual(staged.trajectorySnapshots['source.xtd'],require('../runtime/outputs.mjs').trajectoryStamp(path.join(next.workDir,'source.xtd')))
+  assert.match(next.summary,/HOH.*H2O.*仅 O.*2 个分子.*2 个原子/)
+  assert.doesNotMatch(next.summary,/signature|builtin\//)
+  const saved=rpc('open',{file}).project.research.trajectory
+  assert.equal(saved.groupA,'Recipe')
+  assert.equal(JSON.parse(saved.selectionA).element,'O')
+  assert.equal(JSON.parse(fs.readFileSync(path.join(next.nativeDir,'trajectory.json'),'utf8')).selectionA,saved.selectionA)
   assert.deepEqual(errors,[])
  } finally {await b.close()}
 }
@@ -207,11 +332,12 @@ for my $ids ([0,1,2],[3,4,5],[6,7,8,9,13,14],[10,11],[12]){
 sub Atom::Name :lvalue { $_[0]{Name} }
 sub Atom::ElementSymbol { $_[0]{Element} }
 sub Atom::AttachedAtoms { $_[0]{attached} }
-sub Atom::FragmentUnitCell { $_[0]{part} }
+my $doc_mock;
+sub Atom::FragmentUnitCell { die "expected first frame" unless $doc_mock->{frame}==1; $_[0]{part} }
 sub Group::Atoms { $_[0]{atoms} }
 sub Group::Items { $_[0] }
 sub Group::Name { $_[0]{name} }
-sub Documents::Import { bless {},"Doc" }
+sub Documents::Import { $doc_mock=bless {frame=>7},"Doc" }
 # As in MS 23.1, the periodic document is infinite. Only its finite population can enumerate sets.
 sub Doc::Sets { die 'Cannot operate upon infinite SymmetrySystem (function/property "Sets")' }
 my $variable_cell=$ENV{MOCK_VARIABLE};
@@ -281,6 +407,8 @@ sub Mod::MeanSquareDisplacement {
    my ($selected)=grep { $_->Name eq $cfg->{$key} } @sets;
    die "set not found" unless defined $selected;
    print "MOCK_SELECTION $key=", $selected->Items->Atoms->Count, "\n";
+   my %ids=map { $atom[$_]=>$_+1 } 0..$#atom;
+   print "MOCK_ATOMS $key=", join(",",map { $ids{$_} } @{$selected->Items->Atoms}), "\n";
  }
  return $self;
 }
@@ -306,6 +434,8 @@ END { die "atom label not restored" if !$? && grep { $_->Name ne "old" } @atom; 
 if(process.argv[2]==='--stub')mockLauncher()
 else{
  test('trajectory group validation',checkInputs)
+ test('recipe selection, batch validation and summary',checkRecipes)
+ test('recipe source changes before staging and before execution',checkRecipeSource)
  test('MCP, generated Perl and readback against mock trajectory',checkMCP)
  test('GUI selection and saved project through mock launcher',checkGUI)
 }

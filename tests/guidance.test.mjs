@@ -116,3 +116,15 @@ test('ion identity follows real charge, custom names, stale files and current se
  assert.doesNotMatch(ask(4),/Mg²⁺|Cl⁻/)
  assert.match(ask(4),/引用待核对/)
 })
+
+test('segment prompts avoid path fragments, raw filenames and identifiers',()=>{
+ const {m,ctx}=fixture()
+ vm.runInContext(readFileSync(new URL('../ui/segments.js',import.meta.url),'utf8'),ctx)
+ m.goal='P:/hidden/goal.txt'
+ m.segments={segments:[{path:'P:/hidden/sample.xtd',offsetPs:0,stepPs:0.1}],bridges:[],
+   stats:[{kind:'bridge',center:1,left:'P:/hidden/group',right:'2,3',cutoff:3},{kind:'pair',a:2,b:5,cutoff:4}]}
+ const q=ctx.segmentsQuestion()
+ assert.doesNotMatch(q,/hidden|sample\.xtd|goal\.txt/)
+ assert.match(q,/0\.1 ps/)
+ assert.match(q,/原子对 2–5/)
+})

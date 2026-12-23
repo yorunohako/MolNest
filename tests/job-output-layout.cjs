@@ -196,7 +196,7 @@ function verify(r,i,width,label){
 }
 
 ;(async()=>{
- const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  try{
   const p=await browser.newPage({viewport:{width:1680,height:960},reducedMotion:'reduce'})
   await exercise(p)

@@ -112,9 +112,21 @@ function checkFile(root,file){
   return file
 }
 
+function recipeFailure(log){
+  const mismatch=log.match(/Group ([AB]) matched (\d+) (molecules|atoms), expected (\d+)/)
+  if(mismatch)return '分组 '+mismatch[1]+' 首帧匹配 '+mismatch[2]+' 个'+(mismatch[3]==='atoms'?'原子':'分子')+'，配方要求 '+mismatch[4]+' 个。请核对轨迹和配方，或改用原子编号或已有 MS 集合。'
+}
+
+function readCount(log,field,side){
+  const markers=[...log.matchAll(new RegExp('^MOLNEST_'+field+'_'+side+'=(.*)$','gm'))]
+  return markers.length===1&&/^[1-9]\d*$/.test(markers[0][1])?Number(markers[0][1]):NaN
+}
+
 export function registerTrajectory(server,config,text,perlSettings){
   server.tool('ms_trajectory_analysis',
-    'Analyze a paired XTD/TRJ under work root. RDF, coordination and H-bonds use both groups or neither. MSD and diffusion use A only. Diffusion needs >6 timed frames. For 7-12 frames only, the maximum MSD lag is set to 100% and reported as msdMaxFrameLength; treat such short fits as diagnostic. Set groupA/B to an automatic mode, or pass selectionA/B as a Set name (default), Element, Range (1-based), Fragment (seed indices), or Formula value. Bonded fragments require P1 fixed topology. Coordination uses RDF integration at constant volume. For variable-volume P1 trajectories it averages periodic neighbor counts per A and frame, excludes self, and requires cutoff <= half each cell height. Hydrogen bonds count unique donor-H-acceptor triples between groups. Distances in angstrom, angles in degrees.',
+    'Analyze a paired XTD/TRJ under work root. RDF, coordination and H-bonds use both groups or neither. MSD and diffusion use A only. Diffusion needs >6 timed frames. For 7-12 frames only, the maximum MSD lag is set to 100% and reported as msdMaxFrameLength; treat such short fits as diagnostic. Set groupA/B to an automatic mode, or pass selectionA/B as a Set name (default), Element, Range (1-based), Fragment (seed indices), or Formula value. Bonded fragments require P1 fixed topology. '+
+    'For Recipe, pass only a MolNest-validated selection JSON string (key, hash, formula, element, count, signature). MolNest checks project identity and connectivity. This tool rechecks first-frame fragment formula, optional element, molecule and atom counts. '+
+    'Coordination uses RDF integration at constant volume. For variable-volume P1 trajectories it averages periodic neighbor counts per A and frame, excludes self, and requires cutoff <= half each cell height. Hydrogen bonds count unique donor-H-acceptor triples between groups. Distances in angstrom, angles in degrees.',
     parameters,async opts=>{
       let jobDir
       try{
@@ -140,9 +152,11 @@ ${code}
 print "TRAJECTORY_SAVED=1\\n";
 `)
         const run=await runMatScript(config,script,[],{project:true,cores:opts.cores,timeoutMs:null})
-        if(!run.ok)throw Error(run.error||run.stderr||'MS exit code '+run.code)
+        if(!run.ok)throw Error(recipeFailure(run.stderr)||run.error||run.stderr||'MS exit code '+run.code)
         const log=fs.readFileSync(checkFile(jobDir,script+'.out'),'utf8')
         if(!/^TRAJECTORY_SAVED=1$/m.test(log)){
+          const failure=recipeFailure(log)
+          if(failure)throw Error(failure)
           const limit=log.match(/Coordination cutoff exceeds half cell height at frame (\d+) \(limit ([^ ]+) A\)/)
           if(limit)throw Error(`配位数截断距离超过第 ${limit[1]} 帧最小晶胞高度的一半（约 ${Number(limit[2]).toFixed(3)} Å）。请减小截断距离后重试。`)
           throw Error(log.trim().slice(-1000)||'MS 未返回轨迹分析完成标记，请检查 trajectory.pl.out。')
@@ -153,13 +167,20 @@ print "TRAJECTORY_SAVED=1\\n";
         const span=/^MSD_MAX_FRAME_LENGTH=100$/m.test(log)?{msdMaxFrameLength:100}:{}
         const frameCount=Number(log.match(/^COORDINATION_FRAMEWISE=(\d+)$/m)?.[1])
         const coordination=opts.analysis==='Coordination'?(frameCount?{coordinationMethod:'framewise',frameCount}:{coordinationMethod:'rdf'}):{}
-        const groupCounts={}
+        const groupCounts={},recipeCounts={}
         for(const side of ['A','B'])if(groups[side]){
-          const count=Number(log.match(new RegExp('^MOLNEST_GROUP_'+side+'=(\\d+)$','m'))?.[1])
+          const count=readCount(log,'GROUP',side)
           if(!Number.isSafeInteger(count)||count<1)throw Error('未能核实分组 '+side+' 匹配的原子数')
           groupCounts[side]=count
+          const group=groups[side]
+          if(group.kind==='Recipe'){
+            const molecules=readCount(log,'MOLECULES',side)
+            if(molecules!==group.count||count!==group.atoms)throw Error('未能核实配方分组 '+side+' 的分子数和原子数，请检查 trajectory.pl.out。')
+            recipeCounts[side]=molecules
+          }
         }
-        return text({ok:true,jobDir,outputDocument,diffusion,...span,...coordination,...(groups.A?{groupCounts}:{})})
+        return text({ok:true,jobDir,outputDocument,diffusion,...span,...coordination,...(groups.A?{groupCounts}:{}),
+          ...(Object.keys(recipeCounts).length?{recipeCounts}:{})})
       }catch(e){
         return text({ok:false,jobDir,error:e.message})
       }

@@ -54,7 +54,7 @@ async function standalone(repo){
 }
 ;(async()=>{
  if(process.argv[2])await standalone(path.resolve(process.argv[2]))
- const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+ const b=await chromium.launch({...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'}),headless:true})
  const p=await b.newPage({viewport:{width:1160,height:760}})
  p.on('pageerror',e=>console.error(e))
  p.on('console',m=>{if(m.type()==='error')console.error(m.text())})

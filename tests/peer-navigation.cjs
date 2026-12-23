@@ -189,7 +189,7 @@ async function exercise(browser,definitions,width,height){
 
 ;(async()=>{
  const {definitions}=await import('../runtime/research.mjs')
- const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  try{
   await exercise(browser,definitions,940,620)
   await exercise(browser,definitions,1360,840)

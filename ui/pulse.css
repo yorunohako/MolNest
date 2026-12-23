@@ -1,0 +1,76 @@
+/* The mini view is a normal sidebar row. Settings stays at the bottom. */
+.shell aside .mnMini{
+ flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:2px;align-content:center;
+ margin:auto 0 4px;padding:8px 10px;width:100%;height:62px;
+ background:#ffffff0e;box-shadow:inset 0 0 0 1px #ffffff1a;
+ text-align:left;color:#f7f7f8;font-size:13px;line-height:18px;
+ transition:background var(--mn-quick,100ms) var(--mn-ease,ease-out)
+}
+.shell aside .mnMini:hover{background:#ffffff1d}
+.shell aside .mnMini:focus-visible{outline:2px solid #f7f7f8;outline-offset:-2px}
+.shell aside .mnMini+.nav.end{margin-top:0}
+.mnMini>b,.mnMiniMeta>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mnMini>b{font-weight:600}
+.mnMiniMeta{display:flex;align-items:center;gap:5px;color:#d2d2d6;font-size:12px}
+.mnMiniMeta>span:first-child{flex:none}
+.mnMiniMeta>span:last-child{margin-left:auto}
+.mnMiniMeta::before,.runItem .pill[data-mn-state]::before{
+ display:inline-block;vertical-align:middle;border-radius:50%;width:7px;height:7px;flex:none
+}
+.mnMiniMeta::before{content:"";background:#a8ddc6}
+.mnMini[data-mn-state=alert] .mnMiniMeta::before{background:#fcc575}
+.mnMini[data-mn-state=submitted] .mnMiniMeta::before{background:#d2d2d6}
+.mnMiniTrack,.mnPulseMeter{display:block;border-radius:4px;height:3px;overflow:hidden;background:#ffffff2a}
+.mnMiniTrack:empty{visibility:hidden}
+:is(.mnMiniTrack,.mnPulseMeter)>i{
+ display:block;width:100%;height:100%;transform-origin:left;background:currentColor;
+ transition:transform var(--mn-local,180ms) var(--mn-ease,ease-out)
+}
+.mnProgress{
+ display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin:7px 0 7px calc(2 * var(--job-indent));
+ font-size:12px;color:#56585d;overflow-wrap:anywhere;user-select:text
+}
+.mnMini,.mnProgress{font-variant-numeric:tabular-nums}
+.mnProgress>b{font-weight:600;color:#343539}
+.mnPulseMeter{flex:1 1 64px;color:#437762;background:#22232620}
+.runItem:focus{outline:2px solid #53565c88;outline-offset:-2px;border-radius:8px}
+.runItem .pill[data-mn-state=running]::before{content:"";margin:-2px 6px 0 0;background:#34745d}
+.runItem .pill[data-mn-state=completed]::before{content:"✓";width:auto;height:auto;margin:-2px 4px 0 0;color:#306b56}
+.runItem .pill:is([data-mn-state=failed],[data-mn-state=alert]){color:#87451d;background:#b1763414}
+
+/* Extend each connector only as far as the next reported or planned row. */
+.runItem [data-mn-step]{position:relative;padding-inline-start:23px;--mark-y:14px}
+.runItem section[data-mn-step]{--mark-y:20px}
+.runItem [data-mn-step]::before{
+ content:"";position:absolute;left:1px;top:calc(var(--mark-y) - 7px);box-sizing:border-box;
+ width:14px;height:14px;border-radius:50%;border:1px solid #949597;
+ color:white;text-align:center;font:600 11px/14px "Segoe UI Symbol",sans-serif
+}
+.runItem [data-mn-step]:has(+[data-mn-step])::after{
+ content:"";position:absolute;left:7.5px;top:calc(var(--mark-y) + 9px);
+ height:calc(100% - 17px);width:1px;background:#20212936
+}
+.runItem [data-mn-step][data-mn-state=completed]::before{content:"✓";background:#437762;border:0}
+.runItem [data-mn-step][data-mn-state=running]::before{border:3px solid #34745d}
+.runItem [data-mn-step]:is([data-mn-state=failed],[data-mn-state=alert],[data-mn-state=unknown])::before{content:"!";background:#a25b36;border:0}
+.runItem :is(.stageList,.jobResults) .stat .muted{flex:1 1 120px;overflow-wrap:anywhere}
+@media(max-height:798px){
+ .shell aside:has(.mnMini) .nav{height:34px;margin-bottom:2px}
+ .shell aside:has(.mnMini) .cap{margin:8px 10px 4px}
+}
+@media(max-height:680px){
+ .shell aside:has(.mnMini) .nav{height:31px;margin-bottom:1px}
+ .shell aside:has(.mnMini) .cap{margin:6px 10px 3px}
+ .shell aside .mnMini{height:54px;padding-block:5px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .mnMini[data-mn-state=running] .mnMiniMeta::before,
+ .runItem :is(.pill,[data-mn-step])[data-mn-state=running]::before{animation:mnBreathe 2.4s ease-in-out infinite}
+ .runItem .mnChecked::before{animation:mnCheck var(--mn-local,180ms) var(--mn-ease,ease-out)}
+}
+@keyframes mnBreathe{50%{opacity:.55;scale:.88}}
+@keyframes mnCheck{from{scale:.5;opacity:.3}70%{scale:1.1}}
+@media(forced-colors:active){
+ .mnMiniMeta::before,:is(.mnMiniTrack,.mnPulseMeter)>i,.runItem .pill[data-mn-state=running]::before{background:ButtonText}
+ .runItem [data-mn-step]::before{outline:1px solid ButtonText}
+}

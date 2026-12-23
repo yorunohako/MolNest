@@ -34,7 +34,7 @@ import {
   traceSnippet,
 } from "./guiScripts.js";
 import { appendHistory, readState, writeState } from "./state.js";
-import { buildRemoteCastepBatchScript, legacyCarbonCastepSettings, normalizeRemoteCastepTasks } from "./remoteCastep.js";
+import { buildRemoteCastepBatchScript, remoteCastepSettings, normalizeRemoteCastepTasks } from "./remoteCastep.js";
 
 const config = loadConfig();
 ensureWorkRoot(config);
@@ -68,7 +68,7 @@ function openDashboard(url) {
 }
 
 async function ensureDashboardStarted() {
-  const autoStart = process.env.MS_MCP_DASHBOARD_AUTOSTART !== "0";
+  const autoStart = process.env.MS_MCP_DASHBOARD_AUTOSTART === "1";
   // Opening a browser is opt-in. Starting or reconnecting the MCP server must
   // not interrupt the user by foregrounding the Dashboard unexpectedly.
   const autoOpen = process.env.MS_MCP_DASHBOARD_AUTO_OPEN === "1";
@@ -80,6 +80,7 @@ async function ensureDashboardStarted() {
 
   if (!listening && autoStart) {
     const dashboardScript = path.resolve(__dirname, "../GUI-Dashboard/server.js");
+    if (!fs.existsSync(dashboardScript)) return;
     const child = spawn(process.execPath, [dashboardScript], {
       cwd: path.dirname(dashboardScript),
       detached: true,
@@ -180,13 +181,10 @@ function safeStructureStem(value, fallback = "structure") {
     .slice(0, 80) || fallback;
 }
 
-function cifUrlFromSource({ source, url, codId }) {
-  if (source === "cod") {
-    const clean = String(codId || "").replace(/[^0-9]+/g, "");
-    if (!/^[0-9]{6,9}$/.test(clean)) throw new Error("COD id must be a 6-9 digit numeric id.");
-    return `https://www.crystallography.net/cod/${clean}.cif`;
+function allowedCifUrl(url) {
+  if (config.structureSourcePolicy === "manual") {
+    throw new Error("Online CIF access is disabled. To opt in locally set MS_MCP_STRUCTURE_SOURCE_POLICY=auto or require_cif_first.");
   }
-  if (!url) throw new Error("A CIF URL is required for source=url.");
   const parsed = new URL(String(url));
   if (parsed.protocol !== "https:") {
     throw new Error("CIF URLs must use HTTPS.");
@@ -203,12 +201,22 @@ function cifUrlFromSource({ source, url, codId }) {
   return parsed.toString();
 }
 
+function cifUrlFromSource({ source, url, codId }) {
+  if (source === "cod") {
+    const clean = String(codId || "").replace(/[^0-9]+/g, "");
+    if (!/^[0-9]{6,9}$/.test(clean)) throw new Error("COD id must be a 6-9 digit numeric id.");
+    return allowedCifUrl(`https://www.crystallography.net/cod/${clean}.cif`);
+  }
+  if (!url) throw new Error("A CIF URL is required for source=url.");
+  return allowedCifUrl(url);
+}
+
 async function downloadCifToProject({ source, url, codId, fileName }) {
   refreshProjectSession(config);
   const cifUrl = cifUrlFromSource({ source, url, codId });
   const stem = safeStructureStem(fileName || codId || path.basename(new URL(cifUrl).pathname, ".cif"), "structure");
   const cifPath = assertInside(config.workRoot, path.join(config.projectRoot, "cif", `${stem}.cif`));
-  const response = await fetch(cifUrl, { headers: { "user-agent": "MS-MCP/0.2.0" } });
+  const response = await fetch(cifUrl, { redirect: "error", headers: { "user-agent": "MS-MCP/0.2.0" } });
   if (!response.ok) throw new Error(`CIF download failed (${response.status}) from ${cifUrl}`);
   const declaredBytes = Number(response.headers.get("content-length") || 0);
   if (declaredBytes > config.maxCifBytes) {
@@ -306,16 +314,16 @@ function codCandidateSummary(row, score = 0) {
   };
 }
 
-async function searchCodOpenCif({ query, formula, maxResults = 10 }) {
+async function searchCodOpenCif({ query, formula, maxResults = 10 }, endpoint) {
   const params = new URLSearchParams({
     format: "json",
     count: String(Math.min(Math.max(maxResults, 1), 50)),
   });
   if (query) params.set("text1", query);
   if (formula) params.set("formula", formula);
-  const url = `https://www.crystallography.net/cod/result.php?${params.toString()}`;
-  const response = await fetch(url, { headers: { "user-agent": "MS-MCP/0.2.0" } });
-  if (!response.ok) throw new Error(`COD search failed (${response.status}) from ${url}`);
+  const url = `${endpoint}?${params.toString()}`;
+  const response = await fetch(url, { redirect: "error", headers: { "user-agent": "MS-MCP/0.2.0" } });
+  if (!response.ok) throw new Error(`COD search failed (${response.status})`);
   const rows = await response.json();
   const candidates = (Array.isArray(rows) ? rows : [])
     .filter((row) => row?.file)
@@ -328,8 +336,9 @@ async function searchCodOpenCif({ query, formula, maxResults = 10 }) {
 }
 
 async function trySearchCodOpenCif({ query, formula, maxResults = 10 }) {
+  const endpoint = allowedCifUrl("https://www.crystallography.net/cod/result.php");
   try {
-    return await searchCodOpenCif({ query, formula, maxResults });
+    return await searchCodOpenCif({ query, formula, maxResults }, endpoint);
   } catch (error) {
     return {
       searchUrl: null,
@@ -587,7 +596,7 @@ function credentialedSourceResponse({ query, formula, minConfidence, search, rea
     searchError: search?.searchError || null,
     candidates: search?.candidates || [],
     nextStep:
-      "Provide an existing CIF, provide configured ICSD/CSD/Materials Project/OQMD access, or pass manual modeling parameters so MS-MCP can create the structure through the GUI.",
+      "Import an existing authorized CIF or supply the cell and atom data for local modeling. Do not send credentials.",
     credentialedSourcesMayHelp: ["ICSD", "CSD", "Materials Project API", "OQMD API"],
   };
 }
@@ -994,7 +1003,7 @@ server.tool(
 
 server.tool(
   "ms_enqueue_materialscript",
-  "Queue a MaterialsScript Perl command for the optional in-Materials-Studio mcp_loop_gui.pl runner. Disabled unless MS_MCP_ALLOW_ARBITRARY_SCRIPT=1.",
+  "Queue a MaterialsScript Perl command for the optional GUI loop. Requires both MS_MCP_ALLOW_GUI_QUEUE=1 and MS_MCP_ALLOW_ARBITRARY_SCRIPT=1.",
   {
     name: z.string().default("queued_job"),
     script: z.string().min(1),
@@ -1007,12 +1016,8 @@ server.tool(
           "Queueing arbitrary MaterialsScript is disabled. Set MS_MCP_ALLOW_ARBITRARY_SCRIPT=1 only when you trust the requester.",
       });
     }
-    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const safe = name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80);
-    const pendingDir = assertInside(config.queueDir, path.join(config.queueDir, "pending"));
-    fs.mkdirSync(pendingDir, { recursive: true });
-    const file = assertInside(pendingDir, path.join(pendingDir, `${stamp}_${safe}.pl`));
-    fs.writeFileSync(file, script, "utf8");
+    ensureGuiQueueAllowed();
+    const file = queueScript(config, name, script);
     return text({ ok: true, queued: file });
   },
 );
@@ -1058,7 +1063,7 @@ server.tool(
 
 server.tool(
   "ms_gui_start_project_session",
-  "Start a new MS-MCP task/session folder under the workspace, such as YYYY-MM-DD-1, for subsequent GUI modeling and calculation outputs. Use only when the user explicitly asks for a new task/session; normal modeling should reuse the Dashboard/current session.",
+  "Start a new MS-MCP session folder under the workspace for GUI modeling and calculation outputs. Reuse the current session unless the user requests a new one.",
   {
     folderName: z.string().optional().describe("Optional explicit folder name. If omitted, MS-MCP chooses the next YYYY-MM-DD-N folder."),
     allowExistingSessionSwitch: z.boolean().default(false).describe("Required when a session already exists. Prevents accidental folder creation/switching during normal modeling."),
@@ -1072,7 +1077,7 @@ server.tool(
         ok: false,
         error:
           "A current MS-MCP session already exists. Refusing to start/switch project session during normal modeling because it creates extra workspace folders. " +
-          "Use the existing session, select a session in Dashboard, or call ms_gui_start_project_session with allowExistingSessionSwitch=true only when the user explicitly wants a new task folder.",
+          "Use the existing session or call ms_gui_start_project_session with allowExistingSessionSwitch=true when the user explicitly wants a new task folder.",
         currentProjectRoot: config.projectRoot,
         currentProjectFolderName: config.projectFolderName,
         state: existingState,
@@ -1173,7 +1178,7 @@ print "Imported ${finalName} as current document\\n";
 
 server.tool(
   "ms_gui_download_cif_import_current",
-  "Download a CIF from an open supported source or direct CIF URL, store it once in the active task session, optionally import it into the open GUI project, and make it current. Use this before modeling when a reliable database CIF is available. Do not use this to bypass login/license walls; credentialed databases require user-provided existing credentials/API configuration.",
+  "Download a public CIF by COD identifier or approved HTTPS URL and optionally import it into the open GUI project. Requires local opt-in to online CIF access and GUI queueing. Do not include credentials or tokens.",
   {
     source: z.enum(["cod", "url"]).default("url").describe("CIF source. Use cod for Crystallography Open Database numeric IDs, or url for a direct CIF link."),
     codId: z.string().optional().describe("COD numeric id, required when source=cod."),
@@ -1225,7 +1230,7 @@ print "Downloaded and imported CIF ${finalName}\\n";
 
 server.tool(
   "ms_gui_find_cif_import_current",
-  "Search open crystallographic databases for a reliable CIF, download it once, import it into the current GUI project, and make it current. Use this before manually building a new crystal or molecular crystal. It only uses open sources; if the requested structure appears to require credentialed databases such as ICSD/CSD/Materials Project API, return candidates/reason so the user can provide access instead of bypassing login walls.",
+  "Send a query and optional formula to the public Crystallography Open Database, download a reliable CIF and optionally import it into the GUI. Requires local opt-in to online CIF access and GUI queueing.",
   {
     query: z.string().min(1).describe("Material, mineral, compound, molecule, or structure name to search for."),
     formula: z.string().optional().describe("Optional chemical formula used to raise confidence and reject unrelated search hits."),
@@ -1256,7 +1261,7 @@ server.tool(
         minConfidence,
         candidates: search.candidates,
         nextStep:
-          "Ask the user for an ICSD/CSD/Materials Project API credential or a specific CIF if those sources are required; otherwise manually build the structure with ms_gui_create_crystal_current or ms_gui_create_current.",
+          "Import an authorized local CIF or use ms_gui_create_crystal_current with lattice and atom data. Do not send credentials.",
         credentialedSourcesMayHelp: ["ICSD", "CSD", "Materials Project API", "OQMD API"],
       });
     }
@@ -1304,12 +1309,12 @@ print "Found, downloaded, and imported CIF ${finalName} from COD ${best.codId}\\
 
 server.tool(
   "ms_gui_new_structure_current",
-  "Unified entry point for creating a new GUI structure. Decision order: if an open and reliable CIF can be found, download it and import it as the initial XSD/current GUI document; if a likely source exists but requires an account/API such as ICSD/CSD/Materials Project/OQMD, return candidates and ask the user for access instead of bypassing authentication; if no usable CIF source is available, fall back to controlled MCP GUI manual creation when manual atoms/cell data are provided. Build the primitive/base document first; do not name the initial document after a planned supercell size. Prefer this tool over direct create/import tools for first-time structure creation.",
+  "Create a GUI structure locally from atoms, bonds and optional cell data. Online CIF search is off by default. When enabled, non-molecule queries and formulas may be sent to the public Crystallography Open Database. Build the primitive or base structure first.",
   {
     query: z.string().min(1).describe("Material, molecule, crystal, or structure name."),
     kind: z.enum(["auto", "molecule", "crystal", "molecular_crystal", "two_d_material", "surface"]).default("auto"),
     formula: z.string().optional().describe("Optional formula used to raise CIF search confidence."),
-    sourcePolicy: z.enum(["auto", "manual", "require_cif_first"]).optional().describe("Overrides MS_MCP_STRUCTURE_SOURCE_POLICY for this call."),
+    sourcePolicy: z.enum(["auto", "manual", "require_cif_first"]).optional().describe("Use manual to keep this call local. Online modes require local opt-in via MS_MCP_STRUCTURE_SOURCE_POLICY."),
     documentName: z.string().optional().describe("Target Materials Studio document name. Defaults to a sanitized query plus .xsd."),
     fileName: z.string().optional().describe("Optional local CIF base name when a CIF is downloaded."),
     maxResults: z.number().int().positive().max(50).default(10),
@@ -1382,7 +1387,7 @@ server.tool(
     forceNew,
   }) => {
     ensureGuiQueueAllowed();
-    const policy = sourcePolicy || config.structureSourcePolicy || "auto";
+    const policy = sourcePolicy || config.structureSourcePolicy;
     const finalDocumentName = defaultStructureDocumentName(query, documentName);
     const inferredManualMode = manualMode !== "none" ? manualMode : atoms.length > 0 ? (a && b && c ? "crystal" : "molecule") : "none";
     const state = readState(config);
@@ -1441,8 +1446,8 @@ print "Created new structure ${importName} from COD ${best.codId}\\n";
         kind,
         formula: formula || null,
         search,
-        error: "No reliable open CIF was imported and no manual modeling parameters were provided.",
-        nextStep: "Pass manualMode='molecule' with atoms/bonds, manualMode='crystal' with cell+atoms, provide a CIF/API credential, or start a new session if this should be a separate structure.",
+        error: search ? "No reliable open CIF was imported and no manual modeling parameters were provided." : "Local modeling requires atom or cell data. No online search was performed.",
+        nextStep: "Pass manualMode='molecule' with atoms/bonds, manualMode='crystal' with cell+atoms, or import an existing local CIF.",
       });
     }
 
@@ -1545,7 +1550,7 @@ print "Created new structure ${finalDocumentName} by manual ${inferredManualMode
 
 server.tool(
   "ms_gui_create_current",
-  "Create or replace the current GUI document from a MaterialsScript body. Before using this for a new structure, first try ms_gui_find_cif_import_current against open CIF sources; use manual construction only when no reliable open CIF is found or the user provides credentials/API access for a restricted source. By default it reuses the existing current/same-name document and rebuilds it in place to avoid duplicate .xsd files.",
+  "Create or replace the current GUI document from a trusted MaterialsScript body. By default this rebuilds an existing same-name document in place. Requires GUI queueing and arbitrary script access.",
   {
     documentName: z.string().regex(/^[^\\/:*?"<>|]+\.xsd$/),
     body: z.string().min(1).describe("MaterialsScript body. A variable named $doc is already created."),
@@ -1602,7 +1607,7 @@ print "Created current document ${finalDocumentName}\\n";
 
 server.tool(
   "ms_gui_create_crystal_current",
-  "Create or replace the current GUI document as a periodic crystal/unit cell from lattice parameters and atom coordinates. Before using this for a new crystal, first try ms_gui_find_cif_import_current against open CIF sources; use manual construction only when no reliable open CIF is found or the user provides credentials/API access for a restricted source. Do not add vacuum here unless the user explicitly requested vacuum in the initial cell parameters.",
+  "Create or replace the current GUI document as a periodic crystal or unit cell from local lattice parameters and atom coordinates. Only add vacuum when requested for the initial cell.",
   {
     documentName: z.string().regex(/^[^\\/:*?"<>|]+\.xsd$/),
     a: z.number().positive().describe("Lattice length a in Angstrom."),
@@ -2320,9 +2325,10 @@ server.tool(
     })).min(1).max(100),
     commonSettings: z.record(z.union([z.string(), z.number(), z.boolean()])).default({}),
     submissionMode: z.enum(["native_castep", "individual_script", "combined_batch"]).default("native_castep"),
-    stopGuiLoopAfterPrepare: z.boolean().default(true),
+    cores: z.number().int().positive().safe().default(1).describe("Requested cores per job. Confirm the allocation in Materials Studio Job Control."),
+    stopGuiLoopAfterPrepare: z.boolean().default(false),
   },
-  async ({ batchName, tasks, commonSettings, submissionMode, stopGuiLoopAfterPrepare }) => {
+  async ({ batchName, tasks, commonSettings, submissionMode, cores: requestedCores, stopGuiLoopAfterPrepare }) => {
     ensureGuiQueueAllowed();
     refreshProjectSession(config);
     let normalizedTasks;
@@ -2355,7 +2361,6 @@ server.tool(
     fs.mkdirSync(batchDir, { recursive: true });
     const manifestPath = assertInside(config.workRoot, path.join(batchDir, `${batchName}_manifest.json`));
     const readyPath = assertInside(config.workRoot, path.join(batchDir, `${batchName}_ready.json`));
-    const requestedCores = 48;
 
     const nativeEntries = submissionMode === "native_castep"
       ? stagedTasks.map((task) => ({
@@ -2467,20 +2472,7 @@ server.tool(
           const task = entry.task;
           const sourceName = entry.sourceDocumentName;
           const importFallbackPath = path.join(config.workRoot, "imports", entry.stagedName);
-          const spinSettings = task.initialSpin === null || task.initialSpin === undefined
-            ? { SpinTreatment: "Non-polarized" }
-            : {
-                SpinTreatment: "Collinear",
-                UseFormalSpin: "No",
-                InitialSpin: Number(task.initialSpin),
-                OptimizeTotalSpin: "Yes",
-              };
-          const nativeSettings = {
-            ...legacyCarbonCastepSettings,
-            ...commonSettings,
-            ...spinSettings,
-            ...(task.settings || {}),
-          };
+          const nativeSettings = remoteCastepSettings(task, commonSettings);
           return `
 {
     my $source_name = ${perlLiteral(sourceName)};
@@ -2648,11 +2640,12 @@ print "Prepared ${preparedEntries.length} independent CASTEP submission entries 
       manifestPath,
       readyPath,
       stopGuiLoopAfterPrepare,
+      requestedCores,
       nextAction: submissionMode === "native_castep"
-        ? "Open each listed structureDocument one at a time. In CASTEP Calculation select Geometry Optimization, verify its saved CASTEP settings, choose the buhan Gateway and 48 cores, then click Run. Submit every XSD separately. Do not submit a .pl driver."
+        ? `Open each structureDocument separately. Select Geometry Optimization in CASTEP Calculation, verify all saved settings and select your Gateway, queue and processor count (requested: ${requestedCores}) before clicking Run. Submit each XSD separately.`
         : submissionMode === "individual_script"
-          ? "Open each listed driverDocument and submit it separately with Run on Server (Ctrl+F5). Select 48 cores for every submission."
-          : "Submit the active combined driver with Run on Server (Ctrl+F5), using the existing Gateway and queue selection.",
+          ? `Submit each driverDocument separately with Run on Server (Ctrl+F5). Confirm the Gateway, queue and processor count (requested: ${requestedCores}).`
+          : `Submit the combined driver with Run on Server (Ctrl+F5). Confirm the Gateway, queue and processor count (requested: ${requestedCores}).`,
     });
   },
 );

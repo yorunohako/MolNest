@@ -5,7 +5,13 @@ const paneLayout=(()=>{
  const limits={nav:[180,360],steps:[156,440],inspector:[230,520]}
  const labels={nav:'调整导航栏宽度',steps:'调整计算步骤栏宽度',inspector:'调整右侧概览宽度'}
  const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
- let saved={},split=false,width=0,sizes,drag
+ // Let the browser size the two automatic columns in the viewport's own
+ // layout pass. The same numbers drive the drag limits and saved widths.
+ function fluid(min,vw,max){
+  return {pixels:()=>clamp(width*vw/100,min,max),css:'clamp('+min+'px,'+vw+'vw,'+max+'px)'}
+ }
+ const auto={steps:fluid(158,15.9,250),inspector:fluid(250,23,332)}
+ let saved={},split=false,width=0,sizes,drag,frame=0
  const handles={}
  const shell=document.querySelector('.shell')
  try{
@@ -22,8 +28,8 @@ const paneLayout=(()=>{
   }catch{toast('栏宽已调整，本机未能保存。')}
  }
  function defaults(){
-  return {nav:width<=1140?184:220,steps:clamp(width*.159,158,250),
-   inspector:width<=1140?244:clamp(width*.23,250,332)}
+  return {nav:width<=1140?184:220,steps:auto.steps.pixels(),
+   inspector:width<=1140?244:auto.inspector.pixels()}
  }
  // Reserve the same space for both outer panes on all pages.
  const editorMin=()=>width<=1140?332:364
@@ -54,8 +60,11 @@ const paneLayout=(()=>{
  }
  function paint(s){
   sizes=s
+  const viewport=width===window.innerWidth
   for(const [id,el] of Object.entries(handles)){
-   shell.style.setProperty('--pane-'+id,s[id]+'px')
+   const responsive=viewport&&auto[id]&&saved[id]===undefined&&s[id]===auto[id].pixels()
+   const name='--pane-'+id,value=responsive?auto[id].css:s[id]+'px'
+   if(shell.style.getPropertyValue(name)!==value)shell.style.setProperty(name,value)
    el.hidden=id==='steps'&&!split
    if(el.hidden)continue
    const [lo,hi]=range(id,s)
@@ -83,36 +92,107 @@ const paneLayout=(()=>{
   layoutSelection()
  }
  function reset(id){
+  stopLanding()
   const next=resize(id,sizes,defaults()[id])
   commit(id,sizes,next,true)
  }
+ // A second reading position, only when it fits and is distinct from the
+ // default. Both positions stay fixed for the whole gesture.
+ const radius=8
+ function stops(id,s){
+  const [lo,hi]=range(id,s)
+  const normal=defaults()[id]
+  // One sixth for navigation, 2:1 editor to adjacent column, or 2:3
+  // steps to overview when moving their shared boundary.
+  const reading=Math.round(id==='nav'?width/6:id==='steps'?(width-s.nav-s.inspector)/3:
+   split?(s.steps+s.inspector)*.6:(width-s.nav)/3)
+  const targets=Math.abs(normal-reading)>2*radius?[normal,reading]:[normal]
+  return targets.filter(n=>lo<=n&&n<=hi)
+ }
+ function stopLanding(){
+  if(shell.classList.contains('paneLanding')){
+   shell.classList.remove('paneLanding')
+   layoutSelection()
+  }
+ }
  function start(e){
   if(drag||e.button!==0||!e.isPrimary)return
-  const el=e.currentTarget
+  stopLanding()
+  const el=e.currentTarget,id=el.dataset.divider
   e.preventDefault()
   el.setPointerCapture(e.pointerId)
-  drag={id:el.dataset.divider,pointer:e.pointerId,x:e.clientX,before:sizes,el}
+  drag={id,pointer:e.pointerId,x:e.clientX,before:sizes,next:sizes,el,
+   stops:stops(id,sizes),last:e.clientX,time:e.timeStamp,slow:false}
   el.classList.add('dragging')
-  shell.classList.add('resizing')
+ }
+ function position(alt,up=false){
+  const {id,before,x,last}=drag
+  const raw=before[id]+(last-x)*(id==='nav'?1:-1)
+  drag.snap=false
+  // Keep short adjustments free, including the first movement away from a stop.
+  if(Math.abs(last-x)>radius)drag.armed=true
+  if(alt||!drag.armed||!drag.slow)return resize(id,before,raw)
+  for(const stop of drag.stops){
+   const gap=stop-raw
+   if(Math.abs(gap)>radius)continue
+   // Leave the pointer in control. The pull peaks below two pixels and
+   // fades to zero at the edges. Only release commits the exact width.
+   drag.snap=Math.abs(gap)<=6
+   const pull=.75*(1-(gap/radius)**2)**2
+   return resize(id,before,up?(drag.snap?stop:raw):raw+gap*pull)
+  }
+  return resize(id,before,raw)
+ }
+ function sample(e,up=false){
+  // A stationary pointerup must not turn a fast crossing into a slow one.
+  if(e.clientX!==drag.last){
+   const dt=Math.min(60,e.timeStamp-drag.time)
+   drag.slow=Math.abs(e.clientX-drag.last)<.32*dt
+   drag.last=e.clientX
+   drag.time=e.timeStamp
+  }
+  return position(e.altKey,up)
+ }
+ // Apply only the latest position in each frame, even during window changes.
+ // Keep the pending position on the gesture so cancellation discards it.
+ function schedule(){
+  if(frame)return
+  frame=requestAnimationFrame(()=>{
+   frame=0
+   if(!drag)return
+   drag.el.classList.toggle('magnetic',drag.snap)
+   if(drag.next[drag.id]===sizes[drag.id])return
+   paint(drag.next)
+   layoutSelection()
+  })
  }
  function move(e){
   if(!drag||drag.pointer!==e.pointerId)return
-  const {id,before,x}=drag
-  const delta=(e.clientX-x)*(id==='nav'?1:-1)
-  const next=resize(id,before,before[id]+delta)
-  if(next[id]===sizes[id])return
-  paint(next)
-  layoutSelection()
+  drag.next=sample(e)
+  schedule()
  }
- function finish(accept){
+ function release(){
   if(!drag)return
-  const {id,before,el,pointer}=drag
+  const {el,pointer}=drag
   drag=null
-  el.classList.remove('dragging')
-  shell.classList.remove('resizing')
+  el.classList.remove('dragging','magnetic')
   if(el.hasPointerCapture(pointer))el.releasePointerCapture(pointer)
-  if(accept&&Math.abs(sizes[id]-before[id])>.01)commit(id,before,sizes)
-  else{paint(before);layoutSelection()}
+ }
+ function finish(up){
+  if(!drag)return
+  // A quick release can precede the next frame or arrive past the last move.
+  const {id,before}=drag
+  const next=up?sample(up,true):before
+  const distance=Math.abs(sizes[id]-next[id])
+  const land=up&&drag.snap&&!reducedMotion.matches&&distance>.01&&distance<=radius
+  release()
+  if(land)shell.classList.add('paneLanding')
+  if(Math.abs(next[id]-before[id])>.01)commit(id,before,next)
+  else if(sizes[id]!==before[id]){paint(before);layoutSelection()}
+  if(land){
+   const transitions=shell.getAnimations().filter(a=>a.transitionProperty?.startsWith('--pane-'))
+   Promise.allSettled(transitions.map(a=>a.finished)).then(stopLanding)
+  }
  }
  function keyboard(e){
   if(drag||e.altKey||e.metaKey||e.ctrlKey)return
@@ -121,6 +201,7 @@ const paneLayout=(()=>{
   const direction={ArrowLeft:-1,ArrowRight:1,Home:-Infinity,End:Infinity}[e.key]
   if(!direction)return
   e.preventDefault()
+  stopLanding()
   const delta=direction*(e.shiftKey?1:8)*(id==='nav'?1:-1)
   commit(id,sizes,resize(id,sizes,sizes[id]+delta))
  }
@@ -134,26 +215,34 @@ const paneLayout=(()=>{
    el.setAttribute('role','separator')
    el.setAttribute('aria-orientation','vertical')
    el.setAttribute('aria-label',label)
-   el.title=label+' · 拖动调整，双击复位'
+   el.title=label+' · 慢拖吸附，按住 Alt 自由拖动，双击复位'
    el.addEventListener('pointerdown',start)
    el.addEventListener('pointermove',move)
-   el.addEventListener('pointerup',e=>{if(drag?.pointer===e.pointerId){move(e);finish(true)}})
+   el.addEventListener('pointerup',e=>{if(drag?.pointer===e.pointerId)finish(e)})
    for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,e=>{
-    if(drag?.pointer===e.pointerId)finish(false)
+    if(drag?.pointer===e.pointerId)finish()
    })
    el.addEventListener('dblclick',()=>reset(id))
    el.addEventListener('keydown',keyboard)
    shell.querySelector(id==='nav'?'.panel':'footer').before(el)
   }
-  window.addEventListener('blur',()=>finish(false))
-  window.addEventListener('keydown',e=>{if(drag&&e.key==='Escape'){e.preventDefault();finish(false)}})
+  window.addEventListener('blur',()=>finish())
+  for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
+   if(!drag||e.key!=='Alt'||e.repeat)return
+   drag.next=position(e.altKey)
+   schedule()
+  })
+  window.addEventListener('keydown',e=>{if(drag&&e.key==='Escape'){e.preventDefault();finish()}})
+  // Viewport resize is already batched by the browser. Align the selection
+  // immediately with responsive button geometry, before the next paint.
   window.addEventListener('resize',()=>{sync(split);layoutSelection()})
  }
  function sync(next){
   if(!handles.nav)mount()
   const available=shell.clientWidth
   if(available===width&&split===next&&sizes)return
-  finish(false)
+  stopLanding()
+  release()
   width=available
   split=next
   paint(fit(saved))

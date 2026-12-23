@@ -1,15 +1,28 @@
+/* Only the pane boundaries and their layout containers need these lengths.
+   Don't propagate every pointer movement through the parameter form. */
+@property --pane-nav{syntax:"<length>";inherits:false;initial-value:220px}
+@property --pane-steps{syntax:"<length>";inherits:false;initial-value:158px}
+@property --pane-inspector{syntax:"<length>";inherits:false;initial-value:244px}
+.shell::before,.shell>:is(aside,.glassTitle,.paneDivider){--pane-nav:inherit}
+.shell :is(.panel,.content,.prop,.paneDivider,.wfRail){--pane-steps:inherit;--pane-inspector:inherit}
 /* Transparent hit areas leave the existing one-pixel rules at rest. Keep most
    of the target on the right to avoid covering the editor's scrollbar. */
 .paneDivider{position:absolute;z-index:13;top:var(--header-height);bottom:var(--footer-height);width:10px;cursor:col-resize;touch-action:none;outline:0}
 .paneDivider[data-divider=nav]{top:0;bottom:0;left:calc(var(--pane-nav) - 4px)}
 .paneDivider[data-divider=steps]{right:calc(var(--pane-steps) + var(--pane-inspector) - 7px)}
 .paneDivider[data-divider=inspector]{right:calc(var(--pane-inspector) - 7px)}
-.paneDivider:before{content:"";position:absolute;inset:0 auto 0 2px;width:2px;opacity:0;background:#1f222777;transition:opacity .14s}
+.paneDivider:before{content:"";position:absolute;inset:0 auto 0 2px;width:2px;opacity:0;background:#1f222777;transition:opacity var(--mn-local,180ms) var(--mn-ease,ease-out),box-shadow var(--mn-quick,100ms) var(--mn-ease,ease-out)}
 .paneDivider[data-divider=nav]:before{left:3px;top:12px;bottom:12px;background:#8e9094}
 .paneDivider:hover:before,.paneDivider:focus-visible:before,.paneDivider.dragging:before{opacity:1}
 .paneDivider:focus-visible:before,.paneDivider.dragging:before{background:#55575a;width:3px}
 .paneDivider[data-divider=nav]:is(:focus-visible,.dragging):before{background:#a1a4a9}
-.shell.resizing,.shell.resizing *{cursor:col-resize!important;user-select:none!important}
+.paneDivider.magnetic:before{box-shadow:0 0 0 2px #86899040}
+/* Only the final few pixels ease into place. Pointer tracking stays immediate. */
+@media(prefers-reduced-motion:no-preference){
+ .shell.paneLanding{transition-property:--pane-nav,--pane-steps,--pane-inspector;transition-duration:var(--mn-quick,100ms);transition-timing-function:var(--mn-ease,ease-out)}
+}
+/* Keep the resize cursor over controls without restyling every editor field. */
+.paneDivider.dragging:after{content:"";position:fixed;inset:0;cursor:col-resize;user-select:none}
 @media(prefers-reduced-motion:reduce){.paneDivider:before{transition:none}}
 /* Narrow columns are possible in a wide window as well. */
 .shell>aside{container:sidebar / inline-size}

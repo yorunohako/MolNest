@@ -2,7 +2,7 @@
 const {chromium}=require('playwright')
 const path=require('node:path'),assert=require('node:assert/strict')
 ;(async()=>{
- const b=await chromium.launch({headless:true,executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const b=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  try{
  const p=await b.newPage({viewport:{width:1360,height:840}})
  const errors=[]

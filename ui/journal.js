@@ -86,6 +86,11 @@ async function readProjectRuns(){
   return null
  }
 }
+// The history array may refresh while a button is still on screen.
+// Keep its list position in data-op, but bind actions and focus to the job.
+function runInfoButton(j,i,html,cl){
+ return '<button data-op="runInfo:'+i+'" data-run-id="'+esc(j.id)+'" class="'+esc(cl)+'">'+html+'</button>'
+}
 function projectJournal(){
  const builds=m.builds.map((r,i)=>({time:r.at,html:bar(btn('detail:'+i,esc(nameOf(r.key))+' · #'+r.build.selectedId,'soft'),'<small>'+(bad(r)?'需复核':'已入库')+'</small>')+hint(when(r.at)+' · '+r.build.method+' · '+r.build.optimization)+(bad(r)?warn(bad(r)):'')}))
  const runs=projectRuns.map((r,i)=>{
@@ -93,7 +98,7 @@ function projectJournal(){
   if(removedJob(live||r))return null
   const state=live?.status||r.status
   const label=jobLabel(r)
-  return {time:r.submittedAt,html:bar(btn('runInfo:'+i,esc(label),'soft'),'<small>'+esc(state!==r.status?'进度已变 · 刷新核对':r.batch&&r.partial?'部分完成':r.validity==='review'?'需复核':statusLabels[state]||state)+'</small>')+hint(when(r.submittedAt))+(r.reviewReasons.length?warn(r.reviewReasons[0]):'')}
+  return {time:r.submittedAt,html:bar(runInfoButton(r,i,esc(label),'soft'),'<small>'+esc(state!==r.status?'进度已变 · 刷新核对':r.batch&&r.partial?'部分完成':r.validity==='review'?'需复核':statusLabels[state]||state)+'</small>')+hint(when(r.submittedAt))+(r.reviewReasons.length?warn(r.reviewReasons[0]):'')}
  })
  const entries=[...builds,...runs.filter(Boolean)].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))
  return '<div class="journal">'+bar('<h2>本项目记录</h2>',btn('jobs','刷新','push'))+(historyError?warn('任务记录读取失败 · '+historyError):'')+
@@ -111,8 +116,7 @@ async function useForForce(r){
  changed()
  await go(9)
 }
-async function runInfo(i){
- const id=projectRuns[i].id
+async function runInfo(id){
  const j=(await readProjectRuns())?.find(x=>x.id===id)
  if(!j)throw Error(historyError||'请刷新项目记录。')
  const seconds=j.elapsedSeconds??((Date.parse(j.finishedAt||j.completedAt)-Date.parse(j.startedAt||j.submittedAt))/1000)
@@ -128,3 +132,86 @@ async function runInfo(i){
  (j.upstreamIds.length?hint('上游 · '+j.upstreamIds.join('、')):'')+(j.downstreamIds.length?hint('后续 · '+j.downstreamIds.join('、')):'')+
  '<h3>提交参数</h3><pre>'+esc(JSON.stringify(j.parameters,null,2))+'</pre></div>','关闭','')
 }
+
+// A job can move between sections. Its action may also carry a new jobs[] index.
+// Batch rows retain submission order, even when an earlier report arrives late.
+function queueTargets(root,records){
+ const targets=new Map()
+ for(const b of root.querySelectorAll('[data-op]:not([data-job] *,.mnArchive *)'))
+  targets.set(b.dataset.runId?'history:'+b.dataset.runId:(b.closest('.jobTabs')?'tab:':'')+b.dataset.op,b)
+ const byId=new Map(records.map(j=>[j.id,j]))
+ for(const card of root.querySelectorAll('[data-job]')){
+  const id=card.dataset.job
+  const keep=(key,el)=>{if(el)targets.set(id+'|'+key,el)}
+  keep('card',card)
+  keep('steps',card.querySelector('.jobDetails>summary'))
+  for(const b of card.querySelectorAll('[data-op]')){
+   const op=b.dataset.op.replace(/^(folder|log|raw|copydir|copywork|model|project|center:projects|next|result|csv|taResult|taRetry):\d+/,'$1')
+   keep(op,b)
+  }
+  card.querySelectorAll('.jobAnalysis').forEach((row,i)=>{
+   keep('row:'+i,row.querySelector('summary'))
+   keep('check:'+i,row.querySelector('.mnVerify>summary'))
+  })
+  card.querySelectorAll(':scope>.mnVerify>summary').forEach((summary,i)=>{
+   const report=byId.get(id)?.verification?.[i]
+   keep('report:'+(report?.file||report?.step||i+1),summary)
+  })
+ }
+ return targets
+}
+
+function updateQueuePane(pane,html,previous){
+ const stage=document.createElement('div')
+ stage.innerHTML=html
+ const old=queueTargets(pane,previous),fresh=queueTargets(stage,jobs)
+ const active=document.activeElement,view=pane.getBoundingClientRect()
+ let focusKey,anchor,offset,distance=pane.scrollTop?Infinity:0
+ for(const [key,el] of old){
+  if(el===active)focusKey=key
+  const replacement=fresh.get(key)
+  if(!replacement)continue
+  if(el.matches('summary'))replacement.parentElement.open=el.parentElement.open
+  if(el.dataset.op==='fold')replacement.classList.toggle('open',el.classList.contains('open'))
+  // Anchor a visible keyboard target first. Otherwise follow the report or
+  // card nearest the top, including a long report scrolled past its summary.
+  if(el!==active&&(!distance||!el.matches('summary,[data-job],.journal button,[data-op=fold]')))continue
+  const rect=(el.matches('summary')&&el!==active?el.parentElement:el).getBoundingClientRect()
+  if(rect.bottom<=view.top||rect.top>=view.bottom)continue
+  const d=el===active?0:Math.abs(rect.top-view.top)
+  if(el===active||d<distance){anchor=key;distance=d;offset=el.getBoundingClientRect().top}
+ }
+ for(const b of stage.querySelectorAll('[data-op=fold]'))syncFold(b,null)
+ // Leave the scrollers, external archive and unchanged cards mounted.
+ const children=[...stage.children]
+ children.forEach((node,i)=>{
+  const current=pane.children[i]
+  if(!current)pane.append(node)
+  else if(!(current.matches('.mnArchive')&&node.matches('.mnArchive'))&&!current.isEqualNode(node))current.replaceWith(node)
+ })
+ while(pane.childElementCount>children.length)pane.lastElementChild.remove()
+ const live=key=>old.get(key)?.isConnected?old.get(key):fresh.get(key)
+ if(focusKey&&!active.isConnected){
+  const target=live(focusKey)
+  const fallback=pane.querySelector('.jobTabs [aria-pressed=true],[data-op="queue:limit"]')
+  ;(target&&!target.disabled?target:fallback)?.focus({preventScroll:true})
+ }
+ if(anchor)pane.scrollTop+=live(anchor).getBoundingClientRect().top-offset
+}
+
+function updateQueueMemory(q){
+ if(q.freeMemory===queueInfo.freeMemory)return
+ $('.prop [data-queue-memory]').textContent=q.freeMemory||'—'
+ queueInfo=q
+}
+
+function renderQueueUpdate(next,q){
+ const previous=jobs
+ jobs=next
+ queueInfo=q
+ const [work,prop]=jobsView()
+ updateQueuePane($('.work'),work,previous)
+ updateQueuePane($('.prop'),prop,previous)
+ window.mnPulse?.transitions(previous)
+}
+

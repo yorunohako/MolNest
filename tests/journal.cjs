@@ -22,6 +22,7 @@ function bridge(cmd,{method,params,kind}={}){
  assert.equal(cmd,'rpc')
  if(method==='environment')return {available:false}
  if(method==='jobs')return jobs
+ if(method==='queueSnapshot')return {jobs,info:{maxCores:1,availableCores:1,waiting:0}}
  if(method==='queue'&&params.action==='info')return {maxCores:1,availableCores:1,waiting:0}
  if(!['init','inspect','chemStatus','buildMolecule','buildResult','inputPath','saveConformer','save','open','exportXsd','history'].includes(method)){
    errors.push('Unexpected RPC '+method)

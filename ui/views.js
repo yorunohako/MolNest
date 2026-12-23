@@ -4,7 +4,11 @@ const modules=['Forcite','CASTEP','DMol³','位点搜索','等温线'],tasks=[['
 const $=s=>document.querySelector(s)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const btn=(op,t,cl='',disabled=false)=>'<button data-op="'+esc(op)+'" class="'+cl+'" '+(disabled?'disabled':'')+'>'+t+'</button>'
-const hint=t=>'<p class="hint">'+esc(t)+'</p>'
+function backButton(op,label){
+ const name=esc(label)
+ return '<button class="mnBack" type="button" data-op="'+esc(op)+'" title="'+name+'" aria-label="'+name+'"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12.4 3.8 6.2 10l6.2 6.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'
+}
+const hint=t=>window.mnPathHint?.(t)??('<p class="hint">'+esc(t)+'</p>')
 const warn=t=>'<div class="warning">'+esc(t)+'</div>'
 const row=(a,b)=>'<div class="stat"><span class="muted">'+esc(a)+'</span><b>'+esc(b)+'</b></div>'
 const bar=(...a)=>'<div class="row">'+a.join('')+'</div>'
@@ -17,7 +21,7 @@ const base=k=>k.split(/[\\/]/).pop()
 const labels={'builtin/HOH.xsd':'水 · H₂O','builtin/CAL.xsd':'钙离子 · Ca²⁺','builtin/SOD.xsd':'钠离子 · Na⁺'}
 const nameOf=k=>labels[k]||base(k).replace(/\.xsd$/i,'')
 const modId=['Forcite','CASTEP','DMol3','AdsorptionLocator','Sorption']
-const pages=['我的项目','构建分子','组分配方','分子装填','计算任务','任务中心','个人组分库','偏好设置','轨迹分析','力场验证','界面模拟','全部任务','结构约束']
+const pages=['我的项目','构建分子','组分配方','分子装填','计算任务','任务中心','个人组分库','偏好设置','轨迹分析','力场验证','界面模拟','全部任务','结构约束','分段轨迹']
 icons.push('M3 19h18 M4 15l4-7 5 5 7-10','M12 3l8 3v6q0 6-8 9-8-3-8-9V6z M8 11l3 3 5-6','M2 19h20 M5 16a7 7 0 0 1 14 0z M12 2v3')
 icons.push('M6 15a3 3 0 1 1 0 6 3 3 0 0 1 0-6M18 3a3 3 0 1 1 0 6 3 3 0 0 1 0-6M8 16l8-8M3 10V4h6M15 20h6v-6')
 const navIcons=[0,2,1,3,4,5,6,7,13,14,15,6,16]
@@ -88,18 +92,21 @@ function recentProjectsView(){
 function projects(){
  return [title('我的项目',btn('open','打开项目','push soft')+btn('new','＋ 新建项目','primary'))+
  '<div class="sheet">'+bar(ic(0,25),'<h2>'+esc(m.name)+'</h2>',btn('goto:2','编辑配方','push soft')+btn('workbench','计算任务 '+ic(9,15),'primary'))+hint(file||'尚未保存')+'</div>'+
- connectionCard()+'<h3 class="hgroup">最近打开</h3><div id="recentProjects">'+recentProjectsView()+'</div>',
- '<h2>项目设置</h2>'+field('name','项目名称',m.name)+'<label class="field">研究目标（可选）<textarea class="val" data-key="goal" rows="4" maxlength="2000" placeholder="想研究什么？生成提问时会带上这个目标。">'+esc(m.goal)+'</textarea></label>'+btn('currentJobs','查看本项目记录','soft')+row('配方组分',m.components.length+' 种')+row('流程中的步骤',String(m.workflow?.steps?.length||0))+fold('MS 输出位置',hint(outputLocation())+bar(btn('output','选择文件夹','soft'),m.outputRoot?btn('resetout','跟随项目'):'')+hint('随 .molp 保存。只影响新任务，已有文件保留原位。'),true),
+ connectionCard()+(typeof archivePanel==='function'?archivePanel():'')+'<h3 class="hgroup">最近打开</h3><div id="recentProjects">'+recentProjectsView()+'</div>',
+ '<h2>项目设置</h2>'+field('name','项目名称',m.name)+'<label class="field">研究目标（可选）<textarea class="val" data-key="goal" rows="4" maxlength="2000" placeholder="想研究什么？生成提问时会带上这个目标。">'+esc(m.goal)+'</textarea></label>'+btn('currentJobs','查看本项目记录','soft')+row('配方组分',m.components.length+' 种')+row('流程中的步骤',String(m.workflow?.steps?.length||0))+(typeof projectSpacePanel==='function'?projectSpacePanel():'')+fold('MS 输出位置',hint(outputLocation())+bar(btn('output','选择文件夹','soft'),m.outputRoot?btn('resetout','跟随项目'):'')+hint('随 .molp 保存。只影响新任务，已有文件保留原位。'),true),
  btn('saveas','另存为','soft')+btn('save','保存项目','primary')]
+}
+function chemRow(label){
+ return '<div class="stat"><span class="muted">'+label+'</span><b data-chem-state>'+esc(chemState)+'</b></div>'
 }
 function build(){
  let u=m.molecule
  return [title('构建分子',btn('import','从文件导入','push soft'))+hint('从 SMILES 生成三维结构，写入个人组分库。')+
- field('molecule.name','组分名称',u.name)+field('molecule.smiles','SMILES',u.smiles,'text','placeholder="例如 CCO"')+
+ field('molecule.name','组分名称',u.name)+field('molecule.smiles','SMILES',u.smiles,'text','placeholder="例如 O=C(O)C(=O)O"')+
  '<div class="sheet">'+bar('<h3>构象生成</h3>')+field('molecule.conformers','候选数',u.conformers,'number','min=1 max=100')+
  select('molecule.optimization','预优化',u.optimization,[['MMFF94','MMFF94'],['UFF','UFF'],['none','不优化']])+'</div>'+
  fold('线性高分子',field('molecule.repeat','聚合度',u.repeat,'number','min=1 max=100')+hint('使用带两个连接点的重复单元，例如 *CC(O)*。'),u.repeat>1),
- latestBuild()+'<h2>构建设置</h2>'+row('本地引擎',chemState)+row('保存格式','XSD')+row('输出','个人组分库')+hint(prefs.library)+hint('候选构象的相对能量仅供筛选。请在 MS 中检查实际结构、立体化学及电荷。'),
+ latestBuild()+'<h2>构建设置</h2>'+chemRow('本地引擎')+row('保存格式','XSD')+row('输出','个人组分库')+hint(prefs.library)+hint('候选构象的相对能量仅供筛选。请在 MS 中检查实际结构、立体化学及电荷。'),
  btn('build','生成并加入个人库','primary')]
 }
 function componentList(edit){
@@ -107,13 +114,13 @@ function componentList(edit){
  if(!a.length)return empty('还没有组分','从个人库或内置库选择模型，输入需要装填的数量。',btn('goto:6','选择组分','soft'))
  return '<div class="table thead hgroup"><span>组分名称</span><span>来源</span><span>数量　　 </span><span>净电荷</span><span></span></div>'+a.map((r,i)=>{
  const u=info[r.key],err=bad(r)
- return '<div class="table"><div class="row" title="'+esc(r.key)+'"><i class="index">'+String(i+1).padStart(2,'0')+'</i>'+esc(componentDescription(r))+'</div><span class="muted">'+(r.key.startsWith('builtin/')?'内置':'个人')+'</span><span>'+(edit?'<div class="step">'+btn('minus:'+i,'−')+'<input aria-label="数量" type="number" min="1" data-count="'+i+'" value="'+r.count+'">'+btn('plus:'+i,'＋')+'</div>':r.count.toLocaleString())+'</span><span>'+(err||u.charge==null?'—':u.charge*r.count)+'</span>'+ (edit?btn('remove:'+i,'×'):'')+'</div>'+(err?warn(err+' · '+r.key+'，请恢复文件或重新选择'):u.periodic?warn('周期结构请用作计算输入，无法作为装填组分。'):'')
+ return '<div class="table"><div class="row" title="'+esc(r.key)+'"><i class="index">'+String(i+1).padStart(2,'0')+'</i>'+esc(componentDescription(r))+'</div><span class="muted">'+(r.key.startsWith('builtin/')?'内置':r.key.startsWith('project/')?'项目':'个人')+'</span><span>'+(edit?'<div class="step">'+btn('minus:'+i,'−')+'<input aria-label="数量" type="number" required min="1" max="2147483647" data-count="'+i+'" value="'+r.count+'">'+btn('plus:'+i,'＋')+'</div>':r.count.toLocaleString())+'</span><span>'+(err||u.charge==null?'—':u.charge*r.count)+'</span>'+ (edit?btn('remove:'+i,'×'):'')+'</div>'+(err?warn(err+' · '+r.key+'，请恢复文件或重新选择'):u.periodic?warn('周期结构请用作计算输入，无法作为装填组分。'):'')
  }).join('')
 }
 function recipe(){
  const t=totals()
  return [title('组分配方',btn('import','导入文件','push soft')+btn('goto:6','＋ 添加组分','primary'))+componentList(true),
- '<h2>配方摘要</h2>'+hint(m.name)+'<div class="section">'+row('组分种类',m.components.length)+row('总原子数',t.atoms)+row('总形式电荷',t.charge)+'</div>'+fold('组分来源',row('个人库',m.components.filter(r=>r.key.startsWith('personal/')).length+' 种')+row('内置库',m.components.filter(r=>r.key.startsWith('builtin/')).length+' 种'),true)+hint('下一步设置模拟盒尺寸或目标密度。单个已有模型可在计算任务中直接选择。'),
+ '<h2>配方摘要</h2>'+hint(m.name)+'<div class="section">'+row('组分种类',m.components.length)+row('总原子数',t.atoms)+row('总形式电荷',t.charge)+'</div>'+fold('组分来源',row('个人库',m.components.filter(r=>r.key.startsWith('personal/')).length+' 种')+row('项目库',m.components.filter(r=>r.key.startsWith('project/')).length+' 种')+row('内置库',m.components.filter(r=>r.key.startsWith('builtin/')).length+' 种'),true)+hint('下一步设置模拟盒尺寸或目标密度。单个已有模型可在计算任务中直接选择。'),
  btn('goto:3','下一步 · 分子装填','primary',!m.components.length||!!t.missing)]
 }
 function packing(){
@@ -165,7 +172,7 @@ function adsorptionView(j){
   input('intervals','区间数','min=1 max=10000')+input('equilibrationSteps','平衡步数','min=0 max=1000000000')+
   input('productionSteps','生产步数','min=1 max=1000000000')+'</div>'+hint('逸度与压力可能不同。采样点数为区间数加一。'):
   input('cycles','模拟退火循环数','min=1 max=1000')
- return [title('计算任务',btn('goto:4','返回工作台','push soft')+btn('goto:6','组分库','soft'))+
+ return [bar(backButton('wf:back','返回添加计算步骤'),'<h1>计算任务</h1>',btn('goto:6','组分库','push soft'))+
   hint(iso?'Sorption · 单组分吸附等温线':'Adsorption Locator · 模拟退火搜索低能位点')+''+
   '<div class="sheet">'+bar('<strong>吸附剂</strong>',btn('adsPick:host',m.input?'更换结构':'选择结构','push soft'))+
   hint(m.input?componentDescription(m.input)+' · '+m.input.key:iso?'需要三维周期性框架。':'选择作为吸附基底的结构。')+'</div>'+
@@ -192,15 +199,15 @@ function tasksView(){
 }
 
 function libraryView(){
- const card=(k,i)=>'<div class="spec libraryRow" data-filter="'+esc(k+' '+nameOf(k))+'">'+ic(6)+'<div><strong>'+esc(nameOf(k))+'</strong>'+hint(k)+'</div><div class="rowActions">'+
+ const card=(k,i)=>'<div class="spec libraryRow" data-library-key="'+esc(k)+'" data-filter="'+esc(k+' '+nameOf(k))+'">'+ic(6)+'<div><strong>'+esc(nameOf(k))+'</strong>'+hint(k)+'</div><div class="rowActions">'+
  (k.startsWith('personal/')?btn('libraryInfo:'+i,'构象'):'')+btn('exportXsd:'+i,'导出 XSD')+btn('add:'+i,'＋ 配方','soft')+btn('input:'+i,'用于计算')+'</div></div>'
  return [title('组分库',btn('goto:1','构建分子','push soft')+btn('import','导入文件','primary'))+
- '<input id="filter" class="val" placeholder="搜索文件名或组分">'+['个人组分库','内置组分库'].map((t,j)=>'<h3 class="hgroup">'+t+'</h3>'+(keys.map((k,i)=>k.startsWith(j?'builtin/':'personal/')?card(k,i):'').join('')||hint('还没有组分，支持导入 XSD 或转换 PDB。'))).join(''),
- latestBuild()+'<h2>个人组分库</h2>'+hint(prefs.library)+btn('preferences:library','更换文件夹','soft')+fold('共享项目',hint('项目不内嵌组分。复制项目时请一并复制个人组分文件夹，并保持内部相对路径一致。'),true)+hint('导入文件会创建个人副本，原始文件保持不变。'),
+ '<input id="filter" class="val" placeholder="搜索文件名或组分">'+(typeof projectLibraryTools==='function'?projectLibraryTools():'')+[...(m.projectLibrary?[['项目组分库','project/']]:[]),['个人组分库','personal/'],['内置组分库','builtin/']].map(([t,prefix])=>'<h3 class="hgroup">'+t+'</h3>'+(keys.map((k,i)=>k.startsWith(prefix)?card(k,i):'').join('')||hint(prefix==='project/'?'项目库为空或不可用，请核对目录。':'还没有组分，支持导入 XSD 或转换 PDB。'))).join(''),
+ latestBuild()+'<h2>个人组分库</h2>'+hint(prefs.library)+btn('preferences:library','更换文件夹','soft')+fold('共享项目',hint('移动时复制整个项目根目录。仍引用个人库的组分需一并迁移，根目录外的文件需单独核对。'),true)+hint('导入文件会创建个人副本，原始文件保持不变。'),
  btn('goto:2','查看配方','primary')]
 }
 function prefsView(){return [title('偏好设置')+connectionCard()+'<div class="sheet"><h3>个人组分库</h3>'+hint(prefs.library)+btn('preferences:library','更换文件夹','soft')+'</div>',
- '<h2>MolNest</h2>'+row('应用版本','0.2.10')+row('化学工具',chemState)+'<div class="stat"><span class="muted">连接检查</span><b data-ms-check>'+connectionCheck()+'</b></div>'+hint('本地计算，不接入在线大模型。生成提问仅供自行复制。'),
+ '<h2>MolNest</h2>'+row('应用版本','0.3.0')+chemRow('化学工具')+'<div class="stat"><span class="muted">连接检查</span><b data-ms-check>'+connectionCheck()+'</b></div>'+hint('本地计算，不接入在线大模型。生成提问仅供自行复制。'),
  btn('reload','刷新环境信息','soft')]}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const glide='cubic-bezier(.22,.78,.22,1)'
@@ -246,26 +253,32 @@ function spring(node,previous,goals,paint,fold=false){
  moving.add(state)
  state.frame=requestAnimationFrame(tick)
 }
+const anchoredNav=typeof CSS!=='undefined'&&CSS.supports?.('width:anchor-size(width)')&&CSS.supports('left:anchor(left)')
 function movePlate(container,button,previous){
+ const anchored=container.tagName==='ASIDE'&&anchoredNav
  const plate=container.querySelector('.plate')||document.createElement('span')
  if(!plate.parentElement){
   plate.className='plate'
   plate.setAttribute('aria-hidden','true')
-  container.prepend(plate)
+  if(anchored){plate.classList.add('anchorPlate');container.append(plate)}
+  else container.prepend(plate)
  }
  const box=container.getBoundingClientRect(), r=button.getBoundingClientRect()
  const x=r.left-box.left-container.clientLeft+container.scrollLeft
  const y=r.top-box.top-container.clientTop+container.scrollTop
- plate.style.left=x+'px'
- plate.style.top=y+'px'
- plate.style.width=r.width+'px'
- plate.style.height=r.height+'px'
+ if(!anchored){
+  plate.style.left=x+'px'
+  plate.style.top=y+'px'
+  plate.style.width=r.width+'px'
+  plate.style.height=r.height+'px'
+ }
  spring(plate,previous,[x,y,r.width],([left,top,width])=>{
-  plate.style.transform='translate('+ (left.x-x)+'px,'+(top.x-y)+'px) scaleX('+(width.x/r.width)+')'
+  const stretch=container.tagName==='ASIDE'?Math.min(.115,Math.abs(top.v)*.000034):0
+  plate.style.transform='translate('+(left.x-x)+'px,'+(top.x-y-stretch*r.height/2)+'px) scale('+(width.x/r.width)+','+(1+stretch)+')'
  })
 }
 function layoutSelection(){
- for(const button of document.querySelectorAll('.nav.active,.tabs .sel,.group .sel'))movePlate(button.parentElement,button)
+ for(const button of document.querySelectorAll('.nav[aria-busy=true],aside:not(:has(.nav[aria-busy=true])) .nav.active,.tabs .sel,.group .sel'))movePlate(button.parentElement,button)
 }
 
 reducedMotion.addEventListener('change',()=>{
@@ -278,7 +291,7 @@ function foldKey(b){
 }
 function beforeDraw(){
  const previous=$('.nav.active')
- const same=previous?.dataset.op==='goto:'+(page===11?4:page) && $('.panel header .muted')?.textContent===pages[page]
+ const same=previous?.dataset.op==='goto:'+(page===11?4:page===13?8:page) && $('.panel header .muted')?.textContent===pages[page]
  const folds=new Map()
  if(same)for(const b of document.querySelectorAll('[data-op=fold]'))folds.set(foldKey(b),b)
  return {same,folds,top:$('.prop')?.scrollTop||0,scroll:$('.work')?.scrollTop||0,
@@ -286,7 +299,7 @@ function beforeDraw(){
   tasks:same?[...document.querySelectorAll('.spec [data-op^="params:"]')].map(el=>el.textContent):[]}
 }
 function afterDraw(prev){
- const current=$('aside [data-op="goto:'+(page===11?4:page)+'"]')
+ const current=$('aside [data-op="goto:'+(page===11?4:page===13?8:page)+'"]')
  if(!prev.same){
   const from=$('aside .plate')
   $('.nav.active')?.classList.remove('active')
@@ -344,6 +357,7 @@ function analysisQuestions(){
    '<button role="menuitem" data-op="askAll" tabindex="-1">全部分析<small>'+n+' 项</small></button></div></div>'
 }
 function draw(animate=true,keepTasks=false){
+ if(page!==8&&typeof trajectoryUI!=='undefined')trajectoryUI.leave?.()
  const taskGrid=keepTasks?$('.work'):null
  const focused=taskGrid?.contains(document.activeElement)?document.activeElement:null
  const prev=beforeDraw()
@@ -351,7 +365,7 @@ function draw(animate=true,keepTasks=false){
  const loading=page===4&&typeof workbenchLoading==='function'&&workbenchLoading()
  const split=page===8||page===4&&(loading||!flowUI.isLocator())
  const ready=$('[data-flow-loading]')&&!loading&&split
- const [work,prop,actions]=[projects,build,recipe,packing,loading?workbenchPlaceholder:flowUI.view,jobsView,libraryView,prefsView,researchView,researchView,researchView,officialView,restraintView][page]()
+ const [work,prop,actions]=[projects,build,recipe,packing,loading?workbenchPlaceholder:flowUI.view,jobsView,libraryView,prefsView,researchView,researchView,researchView,officialView,restraintView,typeof segmentsView==='function'?segmentsView:null][page]()
  const t=totals()
  if(!$('aside'))$('.shell').innerHTML='<aside><span class="sidebarTexture" aria-hidden="true"></span><div class="brand">'+logo+'<span>MolNest</span></div>'+btn('search',ic(8,16)+'搜索功能<kbd>Ctrl K</kbd>','findMenu')+[0,1,2,3,12,4,8,9,10,5,6,7].map(i=>(i===1?'<div class="cap">当前项目</div>':i===5?'<div class="cap">工作区</div>':'')+btn('goto:'+i,ic(navIcons[i])+pages[i],'nav '+(i===page?'active ':'')+(i===7?'end':''))).join('')+'</aside><div class="panel"></div>'
  const panel=$('.panel')
@@ -360,13 +374,15 @@ function draw(animate=true,keepTasks=false){
  }
  $('header b').textContent=file&&m.name==='未命名项目'?base(file).replace(/\.molp$/i,''):m.name
  $('header .muted').textContent=pages[page]
- $('header small').textContent=dirty?'未保存':file?'已保存':'新项目'
+ showSaveState()
  const content=$('.content')
  content.className='content'+(!loading&&((animate&&!prev.same)||ready)?' in':'')
  content.innerHTML='<div class="work">'+work+'</div><div class="prop'+(split?' wfSplit':'')+'">'+prop+'</div>'
  const prompts=page===8?analysisQuestions():btn('ask','生成提问','push',loading)
  $('footer').innerHTML='<span class="number">'+footerStatus(t)+'</span>'+prompts+actions
  if(taskGrid) $('.work').replaceWith(taskGrid)
+ const connect=$('.msConnection [data-op=connect]')
+ if(connect)window.mnMotion?.connection(connect,env.checkedAt?(env.available?'connected':'failed'):'idle')
  window.renderExtraFit?.()
  paneLayout.sync(split)
  afterDraw(prev)

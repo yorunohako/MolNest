@@ -52,6 +52,14 @@ function officialSummary(){
 function officialOptions(entries,current){
  return entries.map(([k,v])=>'<option value="'+esc(k)+'" '+(k===current?'selected':'')+'>'+esc(v)+'</option>').join('')
 }
+function officialForcefieldIssue(o){
+ const k='CurrentForcefield',value=o.settings[k]
+ if(value===undefined)return ''
+ const spec=officialCatalog[o.module][o.task].settings[k]
+ if(!spec)return '该任务不支持设置力场。'
+ const status=flowParamStatus(o,k,value)
+ return status?.state==='unsupported'?status.reason:flowParamProblem(k,spec,value)
+}
 function officialRow(k,d,v,inherited,group,o){
  const label=officialLabel(k),unit=officialUnit(k),choices=d.values.split('|').map(s=>s.trim())
  const attr=' class="val" data-off-setting="'+esc(k)+'" aria-label="'+esc(k)+'"'
@@ -60,7 +68,15 @@ function officialRow(k,d,v,inherited,group,o){
  const placeholder=!commonIso&&inherited!==undefined?'项目 · '+inherited:'默认'+(d.default?' · '+d.default:'')
  const custom=k==='CurrentForcefield'
  let field
- if(choices.length>1&&!custom){
+ if(custom){
+  const state=flowParamStatus(o,k),locked=state?.state==='unsupported'
+  const id='officialForcefield',issue=officialForcefieldIssue(o)
+  const attrs=attr+' id="'+id+'" aria-invalid="'+!!issue+'" aria-describedby="'+id+'-error"'+(locked?' disabled':'')
+  const picker=forcefieldControl(o,attrs,choices,v,placeholder,id,locked)
+  return '<div class="offRow" data-off-find="'+esc([k,label,d.values,group].join(' ').toLowerCase())+'">'+
+   '<label for="'+id+'">'+esc(k)+'<small>'+esc(label)+'</small></label><div'+flowFitAttrs(locked?state.reason:'',locked)+'>'+picker+
+   '<small role="alert" id="'+id+'-error">'+esc(issue)+'</small></div></div>'
+ }else if(choices.length>1){
   if(v!==undefined&&!choices.includes(String(v)))choices.push(String(v))
   field='<select'+attr+'>'+officialOptions([['',placeholder],...choices.map(s=>[s,s])],v===undefined?'':String(v))+'</select>'
  }else{
@@ -71,8 +87,7 @@ function officialRow(k,d,v,inherited,group,o){
   else if(d.values.startsWith('≥'))limits=' min="'+esc(d.values.slice(1).trim())+'"'
   if(commonIso&&k==='NumFugacitySteps')limits=' min="1" max="10000"'
   const integer=['NumberOfSteps','TrajectoryFrequency','MaxIterations','NumFugacitySteps','NumProductionSteps','NumEquilibrationSteps'].includes(k)
-  field='<input'+attr+(numeric?' type="number" step="'+(integer?'1':'any')+'"'+limits:'')+' value="'+esc(v)+'" placeholder="'+esc(placeholder)+'"'+(custom?' list="officialFields"':'')+'>'
-  if(custom)field+='<datalist id="officialFields">'+officialOptions(choices.filter(s=>!s.includes('<')).map(s=>[s,s]))+'</datalist>'
+  field='<input'+attr+(numeric?' type="number" step="'+(integer?'1':'any')+'"'+limits:'')+' value="'+esc(v)+'" placeholder="'+esc(placeholder)+'">'
  }
  const note=[label,unit,choices.length===1?d.values:''].filter(Boolean).join(' · ')
  return '<label class="offRow" data-off-find="'+esc([k,note,d.values,group].join(' ').toLowerCase())+'"><span>'+esc(k)+'<small>'+esc(note)+'</small></span>'+field+'</label>'
@@ -179,6 +194,11 @@ document.addEventListener('input',({target:t})=>{
  }else if(k){
   if(unifiedDiff(o).length)return
   unifiedSet(o,k,t.value.trim()?(t.type==='number'?Number(t.value):t.value):undefined)
+  if(k==='CurrentForcefield'){
+   const issue=officialForcefieldIssue(o)
+   t.setAttribute('aria-invalid',String(!!issue))
+   $('#officialForcefield-error').textContent=issue
+  }
   if(['TimeStep','NumberOfSteps','TrajectoryFrequency'].includes(k))unifiedUpdateDuration(o)
   officialSide(o)
  }else return
@@ -198,6 +218,10 @@ async function officialAction(op,button){
  if(action==='officialIsotherm')return openUnified('Sorption','AdsorptionIsotherm')
  const o=officialState()
  if(action==='officialAdopt')return unifiedAdopt(o,arg)
+ if(action==='officialSubmit'||action==='officialJoin'){
+  const issue=officialForcefieldIssue(o)
+  if(issue){unifiedFocus('CurrentForcefield');throw Error(issue)}
+ }
  if(action==='officialSubmit'){
   if(unifiedDiff(o).length)throw Error('请先核对旧项目的两套设置。')
   if(unifiedUnknown(o).length)throw Error('单次运行无法传入目录外参数。可返回组合任务或修改 JSON。')

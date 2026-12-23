@@ -35,7 +35,7 @@ $tests = (Get-ChildItem ./tests -Filter '*.test.mjs' -File).FullName
 ./runtime/node.exe --test --test-concurrency=1 @tests
 ```
 
-部分界面测试还需可由 Node.js 加载的 Playwright、已安装的 Edge 和 Perl。可通过 `EDGE_PATH`、`MOLNEST_TEST_PERL` 指定程序。量子模块模拟测试从 `MS_HELP_ROOT` 读取本机 MS 23.1 的 scripting 帮助目录。请单独评估需要真实 MS 环境的测试，尤其是 `tests/settings-probe.cjs`。
+部分界面测试还需可由 Node.js 加载的 Playwright、已安装的 Edge 和 Perl。可通过 `EDGE_PATH`、`MOLNEST_TEST_PERL` 指定程序。量子模块模拟测试从 `MS_HELP_ROOT` 读取本机 MS 23.1 的 scripting 帮助目录。请在独立测试目录执行。`tests/adsorption.cjs` 需自行指定测试模型。`tests/settings-probe.cjs` 会启动实际的 MS 作业，须单独评估计算资源和许可。
 
 编译完成并备齐运行环境后，执行 `./package.ps1` 生成便携包。打包脚本按清单收集文件，检查解压内容并运行自检。对外分发前需再次检查最终 ZIP、源码和提交历史。
 

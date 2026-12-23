@@ -11,7 +11,7 @@ const {Client}=req('@modelcontextprotocol/sdk/client/index.js')
 const {InMemoryTransport}=req('@modelcontextprotocol/sdk/inMemory.js')
 const api=import('../runtime/MS-MCP/src/restraints.js')
 
-const first={a:1,b:2,distance:2.45,force:200}
+const first={a:1,b:2,distance:2.31,force:180}
 const second={a:1,b:3,distance:2.55,force:250}
 const other={a:2,b:3,distance:3,force:100}
 const atoms=[
@@ -86,7 +86,7 @@ test('reject ambiguous or invalid pairs and malformed references',async t=>{
     assert.throws(()=>check(f,[{...second,...patch}]))
   }
   for(const [a,b] of [['RestrictsObjects="100"','RestrictsObjects="111"'],['27,83','27,777'],
-    ['RestrictedBy','BadLink'],['ID="84"','ID="83"'],['HarmonicMinimum="2.45"','HarmonicMinimum="0"'],
+    ['RestrictedBy','BadLink'],['ID="84"','ID="83"'],['HarmonicMinimum="2.31"','HarmonicMinimum="0"'],
     ['<!DOCTYPE XSD []>','<!DOCTYPE XSD [<!ENTITY ext "unsupported">]>'],['</XSD>','']]){
     assert.throws(()=>read(put('broken.xsd',xsd([first]).replace(a,b))))
   }
@@ -102,7 +102,7 @@ test('compare endpoint identities, links and parameters, permitting physical mot
   assert.equal(verify(g,moved).pairs.length,2)
   assert.throws(()=>verify(f,moved,[second]))
   assert.throws(()=>verify(g,f))
-  for(const [a,b] of [['force',''],['"2.45"','"2.44"'],['"250"','"90"'],['27,84','83,84'],
+  for(const [a,b] of [['force',''],['"2.31"','"2.30"'],['"250"','"90"'],['27,84','83,84'],
     ['Name="O2"','Name="O4"'],['Components="Ca"','Components="Mg"'],['UserID="12"','UserID="2"']]){
     const altered=a==='force'?xsd([other,second]):xsd([first,second],true).replace(a,b)
     assert.throws(()=>verify(g,put('bad.xsd',altered)))

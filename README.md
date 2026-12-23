@@ -9,11 +9,11 @@
 从构建到计算，始终在同一个项目里。</p>
 
 <p align="center">
-  <a href="https://github.com/yorunohako/MolNest/releases/download/v0.2.10/MolNest-0.2.10-win-x64-Portable.zip"><img src="docs/images/download.svg" width="238" height="48" alt="下载 MolNest Windows x64 便携版 ZIP"></a>
+  <a href="https://github.com/yorunohako/MolNest/releases/download/v0.3.0/MolNest-0.3.0-win-x64-Portable.zip"><img src="docs/images/download.svg" width="238" height="48" alt="下载 MolNest Windows x64 便携版 ZIP"></a>
 </p>
 
 <p align="center">
-  v0.2.10 · 68.3 MB &nbsp; · &nbsp; <a href="https://github.com/yorunohako/MolNest/releases/tag/v0.2.10">发布说明</a> &nbsp; · &nbsp; <a href="#下载与校验">运行与校验</a>
+  v0.3.0 · 68.5 MB &nbsp; · &nbsp; <a href="https://github.com/yorunohako/MolNest/releases/tag/v0.3.0">发布说明</a> &nbsp; · &nbsp; <a href="#下载与校验">运行与校验</a>
 </p>
 
 <p align="center">
@@ -30,6 +30,15 @@
   <a href="#下载与连接">解压</a> &nbsp; · &nbsp; <a href="#构建与配方">建模</a> &nbsp; · &nbsp; <a href="#装填与计算">计算</a> &nbsp; · &nbsp; <a href="#轨迹分析">分析</a> &nbsp; · &nbsp; <a href="#生成提问">提问</a>
 </p>
 
+<details>
+<summary><strong>看看 0.3.0 的连接与保存动效</strong></summary>
+
+![连接与保存的细线光标动效演示](docs/images/motion-030.gif)
+
+左侧放大显示光标的变化，右侧展示两处控件的实际比例。演示使用模拟状态，实际等待时间取决于本机响应。
+
+</details>
+
 ## 下载与连接
 
 ### 01　解压后，双击这个图标
@@ -38,7 +47,7 @@
   <a href="docs/images/guide/unpack.png"><img src="docs/images/guide/unpack.png" width="100%" alt="右键 ZIP 全部解压，进入 MolNest 文件夹，保留 runtime，双击 MolNest.exe"></a>
 </p>
 
-1. 在 **64 位 Windows 10 或 11** 上点页首蓝色按钮，或直接[下载便携版 ZIP](https://github.com/yorunohako/MolNest/releases/download/v0.2.10/MolNest-0.2.10-win-x64-Portable.zip)。请选文件名带 `Portable` 的压缩包。绿色「Code」菜单里的「Download ZIP」是源代码。
+1. 在 **64 位 Windows 10 或 11** 上点页首蓝色按钮，或直接[下载便携版 ZIP](https://github.com/yorunohako/MolNest/releases/download/v0.3.0/MolNest-0.3.0-win-x64-Portable.zip)。请选文件名带 `Portable` 的压缩包。绿色「Code」菜单里的「Download ZIP」是源代码。
 2. 在「下载」文件夹右键压缩包，选 **全部解压**。选择有写入权限的短英文路径。等解压完成，打开里面的 **MolNest** 文件夹。
 3. 找到与 `runtime` 文件夹放在一起的 **MolNest.exe**，双击打开。Windows 隐藏扩展名时，找带球棍图标、类型为「应用程序」的 MolNest。
 
@@ -229,22 +238,22 @@ MolNest 会转到「任务中心」。等装填完成，展开 **结果核验**�
 
 ## 下载与校验
 
-[下载 Windows x64 便携版](https://github.com/yorunohako/MolNest/releases/download/v0.2.10/MolNest-0.2.10-win-x64-Portable.zip) · [SHA-256 校验文件](https://github.com/yorunohako/MolNest/releases/download/v0.2.10/SHA256SUMS.txt) · [简明说明](release-tools/quickstart.txt) · [完整发布页](https://github.com/yorunohako/MolNest/releases/tag/v0.2.10)
+[下载 Windows x64 便携版](https://github.com/yorunohako/MolNest/releases/download/v0.3.0/MolNest-0.3.0-win-x64-Portable.zip) · [SHA-256 校验文件](https://github.com/yorunohako/MolNest/releases/download/v0.3.0/SHA256SUMS.txt) · [简明说明](release-tools/quickstart.txt) · [完整发布页](https://github.com/yorunohako/MolNest/releases/tag/v0.3.0)
 
 需要 Windows 10 / 11 x64 和 [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/)。包内已有 MS-MCP、Node.js、Python、NumPy 和 RDKit。Materials Studio 与模块许可需自行准备。后台计算期间请保持电脑开机并登录。
 
 <details>
-<summary><strong>如何核对 v0.2.10 的下载文件？</strong></summary>
+<summary><strong>如何核对 v0.3.0 的下载文件？</strong></summary>
 
 便携版未进行代码签名。在下载目录打开 PowerShell，运行下面的命令。
 
 ```powershell
-Get-FileHash .\MolNest-0.2.10-win-x64-Portable.zip -Algorithm SHA256
+Get-FileHash .\MolNest-0.3.0-win-x64-Portable.zip -Algorithm SHA256
 ```
 
 请将输出的 Hash 与以下值逐位比较，字母大小写可以忽略。若不一致，先不要运行，重新下载后再核对。
 
-`2208590088058d83ab7e138a739964e3307348f62c3da8d41103beaa73004cae`
+`9ccbf97e09ffd2d7a7ba8c7fde54c7efac6e15a3b6c09a588f69d0f8c633db38`
 
 </details>
 
@@ -254,7 +263,7 @@ Get-FileHash .\MolNest-0.2.10-win-x64-Portable.zip -Algorithm SHA256
 
 ## 第三方组件与开源协议
 
-感谢 [shengh_he](https://github.com/shenghhe-svg/shengh_he) 的上游工作。MolNest 在 MS-MCP 的基础上提供本地计算接口。
+感谢 [DrYe1109/MS-MCP](https://github.com/DrYe1109/MS-MCP) 与 [shengh_he](https://github.com/shenghhe-svg/shengh_he) 的上游工作。MolNest 已内置计算接口。如需从其他客户端调用，可单独使用 [MS-MCP 社区版](https://github.com/yorunohako/MS-MCP)。
 
 | 用途 | 组件及许可 |
 | --- | --- |

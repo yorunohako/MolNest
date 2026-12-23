@@ -3,25 +3,42 @@
 // formulae, symbols and safely quoted existing set names enter the script.
 export const groupModes={
  All:['全体系'],
+ Recipe:['从配方选择','组分'],
  Set:['已有 MS 原子集合','集合名','与轨迹中的名称完全一致'],
  Water:['整分子水 · H₂O'],
  WaterO:['水氧 · 每个水一个 O'],
  NonWater:['非水原子'],
  Oxygen:['氧分子 · O₂'],
  CarboxylO:['羧酸根氧 · 拓扑筛选'],
- Element:['按元素','元素符号','如 Ca、Na 或 O'],
- Range:['按原子编号','编号或区间','如 1-120,135,170-195'],
- Fragment:['按相连的组分','组分内任一原子编号','如 1,151 选中这两个原子所在的整条链'],
- Formula:['按组分分子式','完整分子式','如 C14H12O3，不含电荷和括号']
+ Element:['按元素','元素符号','填写一个元素符号，注意大小写'],
+ Range:['按原子编号','编号或区间','如 1-3,5,8-10'],
+ Fragment:['按相连的组分','组分内任一原子编号','如 1,4 选中这两个原子所在的完整组分'],
+ Formula:['按组分分子式','完整分子式','如 C2H6O，不含电荷和括号']
 }
 
 function parseFormula(text){
  const counts=new Map()
- if(text.length>256||! /^(?:[A-Z][a-z]?(?:[1-9]\d{0,7})?)+$/.test(text))throw Error('分子式示例 C14H12O3，请包含氢且不带电荷')
+ if(text.length>256||! /^(?:[A-Z][a-z]?(?:[1-9]\d{0,7})?)+$/.test(text))throw Error('分子式示例 C2H6O，请包含氢且不带电荷')
  for(const [,symbol,count] of text.matchAll(/([A-Z][a-z]?)(\d*)/g)){
    counts.set(symbol,(counts.get(symbol)||0)+Number(count||1))
  }
  return [...counts.keys()].sort().map(s=>s+(counts.get(s)===1?'':counts.get(s))).join('')
+}
+
+// Project fingerprints are verified against the recipe and trajectory on
+// submission. Only the normalized chemical selector is needed by Perl.
+export function parseRecipe(text){
+ const invalid=()=>{throw Error('配方分组无效，请重新选择组分和元素')}
+ if(typeof text!=='string')invalid()
+ let value
+ try{value=JSON.parse(text)}catch{invalid()}
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==6)invalid()
+ const {key,hash,formula,element,count,signature}=value
+ const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v)
+ if(typeof key!=='string'||!key.trim()||/[\x00-\x1f]/.test(key)||!digest(hash)||!digest(signature)||
+    !Number.isInteger(count)||count<1||count>2147483647||typeof formula!=='string'||parseFormula(formula)!==formula||
+    typeof element!=='string'||(element!==''&&!formula.match(/[A-Z][a-z]?/g).includes(element)))invalid()
+ return value
 }
 
 function parseRanges(text){
@@ -29,7 +46,7 @@ function parseRanges(text){
  if(parts.length>4096)throw Error('原子编号区间过多，请改用已有 MS 集合')
  const ranges=parts.map(part=>{
    const pair=/^\s*([1-9]\d{0,9})(?:\s*-\s*([1-9]\d{0,9}))?\s*$/.exec(part)
-   if(!pair)throw Error('原子编号从 1 开始，如 1-80,95')
+   if(!pair)throw Error('原子编号从 1 开始，如 1-3,5')
    const lo=Number(pair[1]),hi=Number(pair[2]||pair[1])
    if(hi<lo||hi>2147483647)throw Error('原子编号区间无效')
    return [lo,hi]
@@ -53,9 +70,19 @@ function parseGroup(opts,side){
  if(field&&!arg)throw Error('分组 '+side+' 需要填写'+field)
  if(!field&&arg)throw Error('分组 '+side+' 的'+label+'不需要额外参数，请重新选择')
  if(kind==='All')return null
+ if(kind==='Recipe'){
+   const recipe=parseRecipe(arg)
+   const {formula,element,count}=recipe
+   let atoms=0
+   for(const [,symbol,n] of formula.matchAll(/([A-Z][a-z]?)(\d*)/g)){
+     if(!element||symbol===element)atoms+=Number(n||1)*count
+   }
+   if(atoms>2147483647)throw Error('配方分组原子数超出范围')
+   return {kind,...recipe,atoms}
+ }
  if(kind==='Range'||kind==='Fragment')return {kind,ranges:parseRanges(arg)}
  if(kind==='Formula')return {kind,arg:parseFormula(arg)}
- if(kind==='Element'&&!/^[A-Z][a-z]?$/.test(arg))throw Error('元素符号区分大小写，如 Ca')
+ if(kind==='Element'&&!/^[A-Z][a-z]?$/.test(arg))throw Error('元素符号区分大小写，如 Si')
  return {kind,arg}
 }
 
@@ -65,6 +92,12 @@ export function parseGroups(opts){
    if(B)throw Error('MSD 和扩散只接受分组 A')
  }else if(Boolean(A)!==Boolean(B)){
    throw Error('分组 A 和 B 须同时指定，或均选择全体系')
+ }
+ if(A?.kind==='Recipe'&&B?.kind==='Recipe'){
+   if(A.signature!==B.signature||A.key===B.key&&(A.hash!==B.hash||A.count!==B.count||A.formula!==B.formula))
+     throw Error('分组 A 和 B 的配方或轨迹不一致，请重新选择组分')
+   if(A.key!==B.key&&A.formula===B.formula)
+     throw Error('多个组分的分子式相同，请用原子编号或已有 MS 集合区分')
  }
  return {A,B}
 }
@@ -98,7 +131,7 @@ for my $ix (0..$#mn_atoms) {
 }
 `
 
-const fragments=String.raw`my (@mn_part, @mn_formula, @mn_water);
+const fragments=String.raw`my (@mn_part, @mn_formula, @mn_water, %mn_molecules);
 my $mn_water_count = 0;
 for my $ix (1..scalar @mn_atoms) {
   next if defined $mn_part[$ix];
@@ -115,6 +148,7 @@ for my $ix (1..scalar @mn_atoms) {
   }
   die "Incomplete atom fragment" unless defined $mn_part[$ix];
   my $formula=join("", map { $_ . ($counts{$_}==1 ? "" : $counts{$_}) } sort keys %counts);
+  $mn_molecules{$formula}++;
   my $iswater=$formula eq "H2O" && $oxygen->AttachedAtoms->Count==2;
   $mn_water_count++ if $iswater;
   for my $j (@members) {
@@ -142,6 +176,7 @@ function groupFilter(side,g){
   Range:'$mn_ranges_'+side+'{$_}',Fragment:'$mn_ranges_'+side+'{$mn_part[$_]}'
  }
  if(g.kind==='Formula')return '$mn_formula[$_] eq '+quote(g.arg)
+ if(g.kind==='Recipe')return '$mn_formula[$_] eq '+quote(g.formula)+(g.element?' && $mn_atoms[$_-1]->ElementSymbol eq '+quote(g.element):'')
  if(g.kind==='Element')return '$mn_atoms[$_-1]->ElementSymbol eq '+quote(g.arg)
  return predicates[g.kind]
 }
@@ -163,11 +198,15 @@ for my $span (${ranges}) {
 }`)
    }
    if(g.kind==='NonWater')lines.push('die "No bonded water for the non-water selection" unless $mn_water_count;')
+   if(g.kind==='Recipe')lines.push(`my $mn_count_${side} = $mn_molecules{${quote(g.formula)}} // 0;
+die "Group ${side} matched $mn_count_${side} molecules, expected ${g.count}" unless $mn_count_${side} == ${g.count};
+print "MOLNEST_MOLECULES_${side}=", $mn_count_${side}, "\\n";`)
    lines.push(`my @mn_${side} = map { $mn_atoms[$_-1] } grep { ${groupFilter(side,g)} } (1..scalar @mn_atoms);`)
    if(!hb)lines.push(`my $mn_set_${side} = "MolNest_${side}";
 $mn_set_${side}.="_" while grep { lc($_->Name) eq lc($mn_set_${side}) } @mn_existing;`)
  }
  lines.push(`die "Group ${side} matched no atoms. Check trajectory, bonds, or set name" unless @mn_${side};`)
+ if(g.kind==='Recipe')lines.push(`die "Group ${side} matched ".scalar(@mn_${side})." atoms, expected ${g.atoms}" unless @mn_${side} == ${g.atoms};`)
  if(hb){
    lines.push(`my %mn_in_${side} = map { $mn_id->($_)=>1 } @mn_${side};
 die "Group ${side} has no heavy atoms" unless grep { $_->ElementSymbol ne "H" } @mn_${side};`)
@@ -184,7 +223,7 @@ export function groupCode(opts){
  if(!A)return {prepare:'',restore:'',A,B}
  const hb=opts.analysis==='HydrogenBonds'
  const kinds=[A.kind,B?.kind]
- const graph=kinds.some(k=>['Fragment','Formula','Water','WaterO','NonWater','Oxygen'].includes(k))
+ const graph=kinds.some(k=>['Recipe','Fragment','Formula','Water','WaterO','NonWater','Oxygen'].includes(k))
  const tag=hb||graph
  const code=['$traj->CurrentFrame = 1;']
  // A periodic document is infinite. Only query sets on its finite population,

@@ -1,14 +1,16 @@
 // The XSD is referenced by path and digest. Serial numbers here are one-based.
 let restraintInfo=null,restraintError='',atomQuery=''
 const restraintKeys=['a','b','distance','force']
-async function loadRestraintPage(){
+function resetRestraints(){
  restraintInfo=null;restraintError='';atomQuery=''
+}
+async function readRestraints(read){
  const r=m.restraints
- if(!r.source)return
  try{
   if(!r.hash)throw Error('请重新指定约束结构并检查原子编号。')
-  restraintInfo=await rpc('restraintInfo',{source:r.source,hash:r.hash})
- }catch(e){restraintError=e.message||String(e)}
+  const info=await read('restraintInfo',{source:r.source,hash:r.hash})
+  return ()=>{resetRestraints();restraintInfo=info}
+ }catch(e){return ()=>{resetRestraints();restraintError=e.message||String(e)}}
 }
 function atomText(a){return [a.index,a.element,a.name&&a.name!==a.element?a.name:'',a.type].filter(Boolean).join(' · ')}
 function restraintTable(pairs,atoms){

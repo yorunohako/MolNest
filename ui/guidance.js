@@ -1,3 +1,8 @@
+function guidanceText(value,max=100){
+  const s=String(value??'').replace(/\b[a-f\d]{16,}\b/ig,'（标识省略）').replace(/[\x00-\x1f\u2028\u2029]+/g,' ').trim()
+  if(/(?:[a-z]:[\\/]|\\\\|file:|https?:\/\/|(?:^|[\s（(=])\/[^ /])/i.test(s))return '（含路径或地址，已省略）'
+  return s.length>max?s.slice(0,max)+'…':s
+ }
 // Only project history belongs here. The task center also lists other projects.
 // Read the active form at click time, including collapsed settings and edits not yet saved.
 function pageFields(txt){
@@ -33,11 +38,7 @@ function packChecklist(m){
 function makeGuidance(history,allAnalyses=false){
  const lines=[],records=history||[],recipe=m.components
  // Treat free text as data. Never serialize projects, raw logs, paths or identifiers.
- function txt(value,max=100){
-  const s=String(value??'').replace(/\b[a-f\d]{16,}\b/ig,'（标识省略）').replace(/[\x00-\x1f\u2028\u2029]+/g,' ').trim()
-  if(/(?:[a-z]:[\\/]|\\\\|file:|https?:\/\/|(?:^|[\s（(=])\/[^ /])/i.test(s))return '（含路径或地址，已省略）'
-  return s.length>max?s.slice(0,max)+'…':s
- }
+ const txt=guidanceText
  function list(items,fn,n=6){
   return items.slice(0,n).map(fn).join('、')+(items.length>n?'等共 '+items.length+' 项':'')
  }
@@ -199,7 +200,9 @@ function makeGuidance(history,allAnalyses=false){
   lines.push(allAnalyses?'【全部分析 · '+analysisItems.length+' 项】请按序号逐项审查。相同类型也请分别回答。':'【当前分析】只讨论这一项，不要替我安排其他分析。',
    '轨迹文件 · '+input(source)+'，需要同名 TRJ。CPU 核心数 '+m.cores+'。输出为 MS 数据表 STD。',
    '原子编号从 1 开始，按第一帧 UnitCell 顺序。编号仅代表用户输入，未核实原子身份时请明确指出，不能据编号猜测化学环境。',
-   '可选分组 · '+Object.values(definitions.groupModes).map(([name,field])=>name+(field?'（填写'+field+'）':'')).join('、')+'。')
+   '可选分组 · '+Object.entries(definitions.groupModes)
+    .filter(([id])=>typeof structureModes==='undefined'||!structureModes.includes(id))
+    .map(([id,[name,field]])=>name+(id==='Recipe'?'（整个组分或其中一种元素）':field?'（填写'+field+'）':'')).join('、')+'、更多结构筛选。')
   if(trajectoryOrigin){
    const match=trajectoryOrigin.outputs.find(o=>o.type==='trajectory'&&samePath(o.path,source))
    const step=trajectoryOrigin.parameters?.tasks?.[match.step-1]
@@ -208,15 +211,17 @@ function makeGuidance(history,allAnalyses=false){
   const notes=new Set()
   analysisItems.forEach((d,i)=>{
    const [name,keys,note]=analysis.group.items[d.analysis]
+   const recipeIssue=typeof trajectoryUI==='undefined'?'':trajectoryUI.recipeIssue?.(d)
    const params=keys.map(k=>{
     const [title,initial,min,max]=definitions.fields[k],v=d[k]??initial
     if(k.startsWith('selection')){
      const g=trajectoryGroup(d,k)
+     if(g.kind==='Recipe')return '分组 '+g.side+' = 配方 · '+(recipeIssue?'待重新核对，暂不按原选择判断':txt(recipeLabel(v),200))
      return '分组 '+g.side+' = '+g.label+(g.fieldName?'，'+g.fieldName+' '+(txt(v,Infinity)||'未填'):'')
     }
     return title+' = '+(txt(v)||'未填')+'（范围 '+min+' 至 '+max+'）'
    })
-   const issue=window.trajectoryIssue?.(d)
+   const issue=[recipeIssue,window.trajectoryIssue?.(d)].filter(Boolean).join('。')
    lines.push((allAnalyses?'第 '+(i+1)+' 项 · ':'')+name+'，'+params.join('，')+(issue?'。不可用原因 '+txt(issue,300):''))
    notes.add(name+' · '+note)
   })
@@ -228,7 +233,10 @@ function makeGuidance(history,allAnalyses=false){
   const {label,data,keys:fields,analysis:id,note}=analysis
   const params=fields.map(k=>{
    const [title,initial]=definitions.fields[k],v=data[k]??initial
-   if(k.startsWith('selection'))return title+' '+trajectoryGroup(data,k).label+' '+txt(v)
+   if(k.startsWith('selection')){
+    const g=trajectoryGroup(data,k)
+    return title+' '+g.label+' '+txt(g.kind==='Recipe'?recipeLabel(v):v)
+   }
    return title+' '+(txt(v)||'未填')
   })
   lines.push('分析表单为 '+label+'，输入 '+input(data.source)+(id==='Droplet'?'，水盒 '+input(data.water):'')+'，'+params.join('，')+'。'+note)

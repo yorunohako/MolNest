@@ -4,7 +4,7 @@ const path=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
 ;(async()=>{
- const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  try{
   const p=await browser.newPage({viewport:{width:1360,height:840},offline:true,reducedMotion:'reduce'})
   const errors=[]
@@ -35,11 +35,11 @@ const {chromium}=require('playwright')
    assert.equal(await p.evaluate(()=>page),index)
    assert.equal(await nav.count(),12)
    assert.deepEqual(await p.locator('aside [aria-current="page"]').evaluateAll(bs=>bs.map(b=>[b.dataset.op,b.classList.contains('active')])),[['goto:'+index,true]])
-   await p.waitForFunction(()=>{
+   assert(await p.evaluate(()=>{
     const a=document.querySelector('aside .nav.active').getBoundingClientRect()
     const b=document.querySelector('aside .plate').getBoundingClientRect()
     return ['x','y','width','height'].every(k=>Math.abs(a[k]-b[k])<1)
-   })
+   }))
   }
   const focused=async index=>{
    assert.equal(await p.evaluate(()=>document.activeElement.dataset.op),'goto:'+index)

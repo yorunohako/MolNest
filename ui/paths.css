@@ -1,0 +1,34 @@
+/* Float the short prefix to leave exactly the remaining width for the LTR
+   suffix. The bidi container clips its start, preserving the file extension. */
+.mnPath{
+ display:block;max-width:100%;white-space:pre;overflow:hidden;user-select:text;
+ direction:rtl;text-align:left;text-overflow:ellipsis;
+ cursor:text;border-radius:4px;transition:color var(--mn-quick,100ms) var(--mn-ease,ease-out)
+}
+.mnPath>span{float:left;max-width:49%;overflow:hidden;text-overflow:ellipsis}
+.mnPath:is(:focus-visible,:hover){color:#185787}
+.mnPath:focus-visible{outline:2px solid currentColor;outline-offset:-1px}
+/* In confirmation dialogs always show paths in full, including deletion targets. */
+dialog .mnPath,dialog .mnPath>span{display:contents;float:none;direction:ltr;white-space:pre-wrap;overflow-wrap:anywhere}
+.mnPathPanel{
+ position:fixed;inset:auto;z-index:45;margin:0;width:min(398px,calc(100vw - 16px));padding:12px;
+ border-radius:14px;border:1px solid #2020281a;background:#fcfcfafa;color:#24262a;
+ box-shadow:0 10px 32px #10182021,0 1px 5px #1018200e;backdrop-filter:blur(18px);
+ font-size:13px;line-height:1.55;text-align:left
+}
+.mnPathText{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;cursor:text;max-height:26vh;overflow:auto;scrollbar-width:thin}
+.mnPathTools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:9px}
+.mnPathTools small{flex:1;color:#575c62;font-size:12px;overflow-wrap:anywhere}
+.mnPathTools button{
+ font-size:13px;min-height:30px;padding:5px 10px;border-radius:8px;background:#2023280b;
+ transition:background-color var(--mn-quick,100ms) var(--mn-ease,ease-out)
+}
+.mnPathTools button:hover{background:#20232815}
+.mnPathTools button:focus-visible{outline:2px solid #185787;outline-offset:1px}
+@media(prefers-reduced-motion:no-preference){
+ .mnPathPanel{animation:mnPathAppear var(--mn-local,160ms) var(--mn-ease,ease-out)}
+ @keyframes mnPathAppear{from{opacity:0;translate:0 2px}to{opacity:1;translate:0}}
+}
+@media(prefers-reduced-motion:reduce){
+ .mnPath,.mnPathTools button{transition:none}
+}

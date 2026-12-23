@@ -1,0 +1,43 @@
+mn-live-chart{
+ display:block;margin:12px 0 10px var(--job-indent);padding:12px 14px;min-width:0;
+ border-radius:13px;background:#20232a06;box-shadow:inset 0 0 0 1px #22242a12;
+ color:#35363b;font-size:13px;line-height:1.45;overflow-wrap:anywhere;
+ font-variant-numeric:tabular-nums;user-select:text;container:live-chart / inline-size
+}
+.mnLiveHead,mn-live-chart figcaption{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 12px}
+.mnLiveHead span,mn-live-chart small,mn-live-chart p{font-size:12px;color:#5b5c62}
+mn-live-chart p{margin:5px 0 0}
+.mnLiveTabs{display:flex;flex-wrap:wrap;gap:4px;margin:9px 0 0;user-select:none}
+.runItem .mnLiveTabs button{
+ padding:5px 9px;margin:0;min-height:30px;border-radius:8px;line-height:1.25;
+ white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:12px;
+ transition:background-color var(--mn-quick,100ms) var(--mn-ease,ease-out),color var(--mn-local,160ms) var(--mn-ease,ease-out)
+}
+.runItem .mnLiveTabs button[aria-pressed=true]{background:#33343a;color:white;font-weight:600}
+.runItem .mnLiveTabs button:focus-visible{outline:2px solid #1760a3;outline-offset:1px}
+mn-live-chart figure{margin:9px 0 0;min-width:0}
+.mnLiveMissing{display:grid;place-items:center;min-height:172px;text-align:center;color:#5b5c62}
+mn-live-chart figcaption strong{font-size:15px;font-weight:600;color:#105eac}
+.mnLiveThreshold{font-size:12px;color:#885313}
+.mnLiveThreshold:before{content:"";display:inline-block;vertical-align:middle;margin-right:5px;width:16px;border-top:1.5px dashed currentColor}
+.mnLivePlot{display:grid;grid-template-columns:min(36%,12ch) minmax(0,1fr);gap:1px 5px;margin:7px 0 3px;color:#5b5c62;font-size:11px}
+.mnLivePlot svg{display:block;width:100%;height:104px;fill:none;stroke:currentColor;overflow:visible}
+.mnLiveGrid{stroke-opacity:.18}
+.mnLiveLimit{stroke:#885313;stroke-width:1.5;stroke-dasharray:5 4}
+.mnLiveStroke,.mnLiveTip{stroke:#1769b0;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round}
+.mnLiveTip{stroke-width:6}
+.mnLiveY{display:flex;flex-direction:column;justify-content:space-between;text-align:right;line-height:16px}
+.mnLiveX{grid-column:2;display:flex;justify-content:space-between;gap:5px;text-align:center}
+.mnLiveX span:first-child:not(:only-child){text-align:left}
+.mnLiveX span:last-child:not(:only-child){text-align:right}
+.mnLiveY span:only-child{margin-block:auto}
+.mnLiveX span:only-child{margin:auto}
+@container live-chart (width<310px){
+ .mnLivePlot{column-gap:2px}
+ .mnLiveHead span{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){.runItem .mnLiveTabs button{transition:none}}
+@media(forced-colors:active){
+ .mnLiveStroke,.mnLiveTip,.mnLiveLimit{stroke:CanvasText}
+ .runItem .mnLiveTabs button[aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+}

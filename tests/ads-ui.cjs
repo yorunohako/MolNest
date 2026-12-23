@@ -23,14 +23,13 @@ function bridge(cmd,{method,params}={}){
 }
 const root=rpc('init').prefs.library
 const frame=path.join(root,'TestFrame.xsd')
-if(process.env.TEST_HOST)fs.copyFileSync(process.env.TEST_HOST,frame)
-else fs.writeFileSync(frame,'<!DOCTYPE XSD []><XSD><SymmetrySystem><SpaceGroup AVector="10,0,0" BVector="0,10,0" CVector="0,0,10"/><Atom3d Components="C"/></SymmetrySystem></XSD>')
+fs.writeFileSync(frame,'<!DOCTYPE XSD []><XSD><SymmetrySystem><SpaceGroup AVector="10,0,0" BVector="0,10,0" CVector="0,0,10"/><Atom3d Components="C"/></SymmetrySystem></XSD>')
 assert(rpc('inspect',{keys:['personal/TestFrame.xsd']})[0].cell3d)
 const invalid=path.join(temp,'invalid.xsd')
 fs.writeFileSync(invalid,'<!DOCTYPE XSD SYSTEM "invalid.dtd"><XSD><Atom3d Components="C"/></XSD>')
 assert.throws(()=>rpc('import',{inputPath:invalid,name:'invalid'}),/XSD/)
 ;(async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+ const browser=await chromium.launch({...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'}),headless:true})
  const p=await browser.newPage({viewport:{width:1140,height:800}})
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))

@@ -1,0 +1,44 @@
+.mnArchive{container-type:inline-size;margin:15px 0 21px;padding:14px 16px;min-width:0;max-width:100%;border:1px solid #2426291b;border-radius:14px;background:linear-gradient(116deg,#28292c06,#23242702);color:#25262a;overflow-wrap:anywhere}
+.mnArchive .arcTop,.mnArchive .arcActions,.mnArchive .arcFilters,.mnArchive .arcPath{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.mnArchive .arcTop,.mnArchive .arcPath{justify-content:space-between;gap:8px 12px}
+.mnArchive .arcHeading{padding:5px 4px;display:flex;align-items:center;justify-content:flex-start;gap:10px;min-width:0;text-align:left;white-space:normal}
+.mnArchive .arcTop>.arcHeading,.mnArchive .arcTop>strong{font-size:15px;font-weight:650}
+.mnArchive .arcHeading::before{content:"";flex:none;width:6px;height:6px;transform:rotate(-45deg);border:solid #5f6165;border-width:0 1.5px 1.5px 0}
+.mnArchive .arcHeading[aria-expanded=true]::before{transform:rotate(45deg)}
+.mnArchive .arcActions button,.mnArchive .arcMore,.mnArchive .arcFilters button{padding:6px 9px;font-size:13px;line-height:1.35;border-radius:8px;min-height:31px}
+.mnArchive .arcActions{gap:4px}
+.mnArchive .arcActions .soft+.soft{margin-left:3px}
+.mnArchive>.hint{margin:7px 0 0;font-size:13px;line-height:1.55;color:#63656c}
+.mnArchive .arcMissing,.arcPreview .arcAlerts{font-size:13px;color:#865221;margin-top:8px}
+.mnArchive .arcFilters{margin:12px 0;gap:4px;color:#56575c}
+.mnArchive .arcFilters button[aria-pressed=true]{background:#27282b;color:#fff}
+.mnArchive .arcRecord{border-top:1px solid #24262a1c;padding:5px 0}
+.mnArchive .arcRecord>.arcHeading{width:100%;padding:9px 5px}
+.mnArchive .arcLabel{min-width:0;flex:1;font-weight:600;overflow-wrap:anywhere}
+.mnArchive .arcLabel small{display:block;font-size:12px;font-weight:400;color:#63656c;line-height:1.5;margin-top:3px}
+.mnArchive .arcBadge{flex:none;color:#3f4248;background:#24262b0c;padding:4px 7px;border-radius:7px;font-size:12px}
+.mnArchive .arcBadge:is([data-state=unconverged],[data-state=unavailable]){color:#7c4a13;background:#f9ebd9}
+.mnArchive .arcBadge[data-state=failed]{color:#a23732;background:#fae4e3}
+.mnArchive .arcDetail{padding:4px 4px 7px 21px;font-size:13px;color:#52545a}
+.mnArchive .arcDetail p,.arcAlerts p{margin:0 0 8px;line-height:1.6;user-select:text}
+.mnArchive .arcPath{padding:9px 0;border-top:1px solid #23242a12}
+.mnArchive .arcPath>div:first-child{min-width:0;flex:1 1 220px;font-size:12px;line-height:1.55;user-select:text}
+.mnArchive .arcPath b,.mnArchive .arcDetail b{font-size:13px;color:#292b2f}
+.mnArchive .arcDetail>.arcActions{justify-content:flex-end}
+.mnArchive button.arcUnlink{color:#6a6b70}
+.mnArchive button.arcUnlink:is(:hover,:focus-visible){color:#a23732}
+dialog:has(.arcPreview){width:min(660px,90vw)}
+.arcPreview{min-width:0;overflow-wrap:anywhere;color:#2a2a2d}
+.arcPreview .arcChoices{max-height:46vh;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.arcPreview .arcSelectAll,.arcPreview .arcChoice{display:flex;align-items:flex-start;gap:10px;padding:10px 6px;font-size:14px;line-height:1.5;cursor:pointer}
+.arcPreview .arcChoice{border-top:1px solid #25272a1c}
+.arcPreview .arcChoice:hover{background:#22242906}
+.arcPreview .arcChoice>span{min-width:0}
+.arcPreview .arcChoice>span>span{display:block;margin-top:4px;font-size:13px;color:#606168}
+.arcPreview input[type=checkbox]{appearance:auto;flex:none;margin:3px 0 0;width:15px;height:15px;accent-color:#252629;cursor:pointer}
+.arcPreview .arcAlerts summary{cursor:pointer;font-weight:600;margin-bottom:6px}
+@container (max-width:495px){
+ .mnArchive .arcPath{display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+ .mnArchive .arcPath .arcActions{justify-content:flex-start}
+}
+.mnArchive .arcExtra summary{cursor:pointer;line-height:1.5;padding:9px 0;border-top:1px solid #24262b13;font-size:13px}

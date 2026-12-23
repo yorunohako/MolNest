@@ -1,5 +1,9 @@
 const invoke=(cmd,p={})=>window.__TAURI__.core.invoke(cmd,p)
-const rpc=(method,params={})=>invoke('rpc',{method,params})
+const rpc=(method,params={})=>{
+ if(file&&m.projectLibrary&&!params.project&&['init','inspect','flowFile','exportXsd','inputPath','peek'].includes(method))
+   params={...params,space:{file,project:{projectLibrary:m.projectLibrary,projectRoot:m.projectRoot}}}
+ return invoke('rpc',{method,params})
+}
 const blank=()=>({version:1,workflow:{auto:true,steps:[]},goal:'',builds:[],official:{},research:{},restraints:{source:'',hash:'',pairs:[]},packOptions:{},outputRoot:'',name:'未命名项目',components:[],input:null,boxMode:'length',box:[30,30,30],density:1,forcefield:'COMPASSIII',quality:'Coarse',module:'Forcite',cores:1,packCores:1,adsorption:{guests:[],guest:null,cycles:3,temperatureK:298,startKPa:.1,endKPa:100,intervals:3,scale:'log',equilibrationSteps:10000,productionSteps:100000},choices:{Forcite:[],CASTEP:[],DMol3:[]},settings:{},logMode:'ask',molecule:{name:'',smiles:'',repeat:1,conformers:10,optimization:'MMFF94'}})
 let m=blank(),page=0,file='',revision='',dirty=false,info={},prefs={recent:[]},keys=[],env={},chemState='检测中',jobs=[],busy=false,timer
 const dialog=$('dialog')
@@ -23,41 +27,64 @@ function ask(head,body,yes='确定',cancel='取消'){
 const notice=(head,t)=>ask(head,hint(t),'关闭','')
 let guarding
 async function guard(action,leave=false){
- // A page-only workbench load can be left. Saves, submissions and actions that
- // attach an input or focus a setting still own the guard until they finish.
- const interrupted=leave&&workbenchLoading()?workbenchRead:null
+ // Only a direct page read can be superseded. Saves, submissions and actions
+ // that attach an input still own the guard until they actually finish.
+ const interrupted=leave&&pageRead?.loading?pageRead:null
  if(busy&&!interrupted){
+  // A first click can arrive while the two startup probes are in progress.
+  // Remember one navigation intent only. Never queue a write or submission.
+  if(guarding?.starting&&leave){guarding.next=action;return}
   if(guarding?.checkingMS)toast('本次操作未执行，请在 MS 连接检查完成后重试。')
   return
  }
- if(interrupted)leaveWorkbench()
- const owner=guarding={}
+ if(interrupted){
+  leavePageRead()
+  if(interrupted.to===4){page=interrupted.from;draw(false)}
+ }
+ const owner=guarding={starting:action===startup}
  busy=true
  const wait=$('.wait')
- const id=setTimeout(()=>{if(guarding===owner&&!owner.checkingMS&&!workbenchLoading())wait.hidden=false},300)
+ const id=setTimeout(()=>{if(guarding===owner&&!owner.checkingMS&&!saving&&!pageRead?.loading&&!dialog.open)wait.hidden=false},300)
  try{await action()}catch(e){
+  owner.next=null
   if(guarding===owner){console.error(e);await notice('操作未完成',e.message||String(e))}
  }finally{
   clearTimeout(id)
   if(guarding===owner){
    wait.hidden=true;busy=false
-   // An open dialog may have been cancelled, or the destination failed to load.
-   if(interrupted&&page===4&&!workbenchRead){page=interrupted.from;draw(false)}
+   if(owner.next)await guard(owner.next)
   }
  }
 }
-function changed(){dirty=true;const el=$('header small');if(el)el.textContent='未保存'}
-let libraryVersion=0
-const libraryRefs=()=>[...m.builds,...m.components,m.input,...m.adsorption.guests,m.adsorption.guest].filter(Boolean).map(r=>r.key)
+let editVersion=0
+let saving=false
+function showSaveState(){
+ const state=saving?'saving':dirty?'dirty':file?'saved':'new'
+ window.mnMotion?.saveState(state)
+}
+function changed(){editVersion++;dirty=true;showSaveState()}
+let libraryVersion=0,sharedQueueRead=false,liveProgressSupported=false
+const libraryRefs=(model=m)=>[...model.builds,...model.components,model.input,...model.adsorption.guests,model.adsorption.guest].filter(Boolean).map(r=>r.key)
 function applyLibrary(d,items){
+ sharedQueueRead=d.queueSnapshot===true
+ liveProgressSupported=d.liveProgress===true
  prefs=d.prefs;keys=d.keys;definitions=d.definitions
+ if(d.libraryIssue)toast('项目库不可用 · '+d.libraryIssue)
  info=Object.fromEntries(items.map(item=>[item.key,item]))
  markBuilds()
 }
+// Library checks use the same process and project context as the key list.
+// Older desktop helpers don't return items, so use their separate inspect RPC.
+async function librarySnapshot(read,refs){
+ const d=await read('init',{keys:refs})
+ if(!d)return
+ const items=d.items??(refs.length?await read('inspect',{keys:refs}):[])
+ return {d,items}
+}
 async function refresh(){
- ++libraryVersion
- const d=await rpc('init'),refs=libraryRefs()
- applyLibrary(d,refs.length?await rpc('inspect',{keys:refs}):[])
+ const version=++libraryVersion
+ const {d,items}=await librarySnapshot(rpc,libraryRefs())
+ if(version===libraryVersion)applyLibrary(d,items)
 }
 async function checkMS(){
  const button=$('[data-op=connect]'),status=$('.msStatus'),results=$('.msResults'),pref=$('[data-ms-check]')
@@ -66,6 +93,7 @@ async function checkMS(){
  $('.wait').hidden=true
  button.setAttribute('aria-disabled','true')
  button.setAttribute('aria-busy','true')
+ window.mnMotion?.connection(button,'checking')
  status.textContent=env.checkedAt?'正在检查连接，下方为上次结果…':'正在检查连接…'
  if(pref)pref.textContent='正在检查'
  const slow=setTimeout(()=>status.classList.add('msSlow'),350)
@@ -78,6 +106,8 @@ async function checkMS(){
   button.removeAttribute('aria-disabled')
   guarding.checkingMS=false
  }
+ window.mnMotion?.connection(button,env.available?'connected':'failed')
+ results.dataset.mnReveal=''
  const open=results.querySelector('.msSummary')?.open
  const focused=results.contains(document.activeElement)?document.activeElement:null
  results.innerHTML=connectionResults()
@@ -91,61 +121,151 @@ async function checkMS(){
  if(pref)pref.textContent=connectionCheck()
  $('footer .number').textContent=footerStatus(totals())
 }
-async function load(){
- await refresh()
- env=await rpc('environment')
- draw()
- rpc('chemStatus').then(x=>{chemState=x.available?'RDKit 就绪':'不可用';if(!busy&&[1,7].includes(page)&&!$('input:focus'))draw(false)}).catch(()=>chemState='不可用')
+let chemProbe=0
+function startup(){return load(true)}
+async function load(initial=false){
+ const probe=++chemProbe
+ const [,detected]=await Promise.all([refresh(),rpc('environment')])
+ env=detected
+ if(initial&&page===0&&$('.msResults')){
+  $('.msResults').innerHTML=connectionResults()
+  $('.msStatus').textContent=connectionState()
+  $('footer .number').textContent=footerStatus(totals())
+  showRecent(prefs.recent)
+ }else draw()
+ // The chemistry probe is independent. Never replace an editable page to
+ // update its one status label (the user may be composing or selecting text).
+ rpc('chemStatus').catch(()=>({available:false})).then(x=>{
+  if(probe!==chemProbe)return
+  chemState=x?.available?'RDKit 就绪':'不可用'
+  const label=$('[data-chem-state]')
+  if(label)label.textContent=chemState
+ })
 }
-let officialCatalog,workbenchRead,reading=0
-function workbenchLoading(){return page===4&&!!workbenchRead?.loading}
-function leaveWorkbench(){
- const old=workbenchRead
- workbenchRead=null
+
+let officialCatalog,pageRead,reading=0
+function workbenchLoading(){return page===4&&pageRead?.to===4&&!!pageRead.loading}
+function leavePageRead(){
+ const old=pageRead
+ pageRead=null
  for(const request of old?.queue||[])request.resolve()
+ old?.finish?.()
 }
-// Native RPCs cannot be aborted after invocation. Keep only the newest page's
-// pending reads and at most two in flight, including reads from a previous visit.
-function pumpWorkbench(){
- while(reading<2&&workbenchRead?.queue.length){
-  const {method,params,resolve,reject}=workbenchRead.queue.shift()
+// Native RPCs already dispatched can't be cancelled. At most two page reads
+// are in flight. A second click discards pending reads and owns the next slot.
+function pumpReads(){
+ while(reading<2&&pageRead?.queue.length){
+  const {method,params,resolve,reject}=pageRead.queue.shift()
   reading++
-  rpc(method,params).then(resolve,reject).finally(()=>{reading--;pumpWorkbench()})
+  rpc(method,params).then(resolve,reject).finally(()=>{reading--;pumpReads()})
  }
+}
+function pageRequest(to,direct,loading=true){
+ const owner=pageRead={to,from:page,project:m,file,queue:[],loading:direct&&loading}
+ const current=()=>owner===pageRead&&owner.project===m&&owner.file===file
+ const read=(method,params)=>new Promise((resolve,reject)=>{
+  if(!current())return resolve()
+  owner.queue.push({method,params,resolve,reject})
+  pumpReads()
+ })
+ const library=async()=>{
+  const version=++libraryVersion,refs=libraryRefs()
+  const result=await librarySnapshot(read,refs)
+  return ()=>{
+   if(!current()||!result||version!==libraryVersion)return false
+   const actual=libraryRefs()
+   if(refs.length!==actual.length||!refs.every((k,i)=>k===actual[i]))return false
+   applyLibrary(result.d,result.items)
+   return true
+  }
+ }
+ const history=async()=>{
+  try{return {rows:file?await read('history',{file,project:m}):[]}}
+  catch(e){return {rows:[],error:e.message||String(e)}}
+ }
+ return {owner,current,read,library,history}
 }
 async function enterWorkbench(direct){
- const owner=workbenchRead={from:page,project:m,file,queue:[],loading:direct&&(!officialCatalog||!!file)}
- const current=()=>workbenchRead===owner&&owner.project===m&&owner.file===file
- const read=(method,params)=>new Promise((resolve,reject)=>{
-  owner.queue.push({method,params,resolve,reject})
-  pumpWorkbench()
- })
- const version=++libraryVersion,refs=libraryRefs()
+ const {owner,current,read,library,history}=pageRequest(4,direct,!officialCatalog||!!file)
  if(owner.loading){page=4;draw()}
  const catalog=officialCatalog||read('officialCatalog')
- const history=file?read('history',{file,project:m}).then(rows=>({rows}),e=>({rows:[],error:e.message||String(e)})):{rows:[]}
- const library=Promise.all([read('init'),refs.length?read('inspect',{keys:refs}):[]])
- const update=([d,items])=>{
-  if(!current()||version!==libraryVersion)return
-  const actual=libraryRefs()
-  if(refs.length===actual.length&&refs.every((k,i)=>k===actual[i]))applyLibrary(d,items)
- }
- // The editor needs the catalog and a fresh submitted-ID list. Lookup data for
- // the input picker can update in place without replacing fields being edited.
- if(direct)library.then(update).catch(e=>{if(current()&&version===libraryVersion)toast('组分库刷新失败 · '+(e.message||String(e)))})
+ const runs=history()
+ const inputs=library().then(apply=>apply())
+ // The editor needs the catalog and fresh submitted IDs, but waiting for
+ // the input picker would needlessly postpone editing.
+ if(direct)inputs.catch(e=>{if(current())toast('组分库刷新失败 · '+(e.message||String(e)))})
  try{
-  const [tasks,runs]=await Promise.all([catalog,history,direct?null:library.then(update)])
+  const [tasks,records]=await Promise.all([catalog,runs,direct?null:inputs])
   if(!current())return
-  officialCatalog=tasks;projectRuns=runs.rows;historyError=runs.error||''
+  officialCatalog=tasks;projectRuns=records.rows;historyError=records.error||''
   const animate=!owner.loading
+  flowUI.leave()
   owner.loading=false;page=4;draw(animate)
  }catch(e){
   if(!current())return
-  leaveWorkbench()
+  leavePageRead()
   if(direct){page=owner.from;draw(false)}
   throw e
  }
 }
+
+// Keep the current view in place during short file reads. Move the sidebar
+// immediately and expose progress only if the wait is noticeable.
+function indicateDestination(owner){
+ const button=$('aside [data-op="goto:'+owner.to+'"]'),content=$('.content')
+ if(!owner.loading||!button||!content)return
+ const previous=$('.nav.active'),footer=$('footer')
+ button.setAttribute('aria-busy','true')
+ content.inert=footer.inert=true
+ if(previous!==button)movePlate($('aside'),button,$('aside .plate'))
+ content.setAttribute('aria-busy','true')
+ owner.finish=()=>{
+  button.removeAttribute('aria-busy')
+  content.removeAttribute('aria-busy')
+  content.inert=footer.inert=false
+  if(previous!==button&&page!==owner.to)movePlate($('aside'),previous,$('aside .plate'))
+  owner.finish=null
+ }
+}
+async function enterFromDisk(i,direct,filter){
+ const {owner,current,read,library,history}=pageRequest(i,direct)
+ indicateDestination(owner)
+ try{
+  if(i===0){
+   const recent=await read('recent')
+   if(!current())return
+   prefs.recent=recent
+  }else if(i===5){
+   const [snapshot,runs,apply]=await Promise.all([queueSnapshot(read),history(),library()])
+   if(!current())return
+   apply()
+   jobs=snapshot.jobs;queueInfo=snapshot.info
+   lastPulse=0
+   window.mnPulse?.update(jobs)
+   projectRuns=runs.rows;historyError=runs.error||''
+   jobFilter=filter??(page===5?jobFilter:'all')
+  }else if(i===12){
+   const apply=await readRestraints(read)
+   if(!current())return
+   apply()
+  }else{
+   const apply=await library()
+   if(!current())return
+   apply()
+  }
+  owner.loading=false
+  flowUI.leave()
+  page=i
+  owner.finish?.()
+  draw()
+  if(direct)resumeView(i)
+ }catch(e){
+  if(!current())return
+  leavePageRead()
+  throw e
+ }
+}
+
 function showRecent(list){
  prefs.recent=list
  const host=$('#recentProjects')
@@ -180,41 +300,126 @@ async function openRecent(f){
   if(await check())throw e
  }
 }
-async function go(i,direct=false){
+// Store only reading positions for the current model. Never carry a position
+// into a newly opened project or replace the focus destination of a deep link.
+let viewOwner,positions
+function rememberView(){
+ if(viewOwner!==m){viewOwner=m;positions=new Map()}
+ const work=$('.work'),prop=$('.prop')
+ if(!work||!prop||workbenchLoading())return
+ if([0,1,2,3,6,7,8,9,10,12].includes(page))positions.set(page,[work.scrollTop,prop.scrollTop])
+}
+function resumeView(i){
+ const position=viewOwner===m&&positions.get(i)
+ if(!position||page!==i)return
+ $('.work').scrollTop=position[0]
+ $('.prop').scrollTop=position[1]
+}
+let analysisReturn
+async function go(i,direct=false,filter){
+ if(page===8&&i===13)analysisReturn={project:m,top:$('.work').scrollTop,list:$('.taRail .wfList')?.scrollTop??0,overview:$('.taOverview')?.scrollTop??0}
+ const resume=page===13&&i===8&&analysisReturn?.project===m?analysisReturn:null
+ if(i!==13)analysisReturn=undefined
  if(i===11)i=4
- flowUI.leave()
- leaveWorkbench()
+ rememberView()
+ leavePageRead()
  if(i===4)return enterWorkbench(direct)
- if(i===0)prefs.recent=await rpc('recent')
- if(i===5&&page!==5)jobFilter='all'
- if(i===5)await Promise.all([readQueue(),readProjectRuns(),refresh()])
- if(i===12)await loadRestraintPage()
- if(i===1||i===6||i===3||i===8)await refresh()
+ // New molecules and trajectory forms already have their inputs in memory.
+ // The trajectory picker checks its own file and recipe directly. File-backed
+ // pages wait for fresh data before showing selectable rows and job actions.
+ const needLibrary=i===6||i===3&&m.components.length||i===1&&m.builds.length
+ if(i===0||i===5||i===12&&m.restraints.source||needLibrary){
+  return enterFromDisk(i,direct,filter)
+ }
+ flowUI.leave()
+ if(i===12)resetRestraints()
  page=i;draw()
+ if(resume){
+  $('.taEditor [data-op="goto:13"]')?.focus({preventScroll:true})
+  $('.work').scrollTop=resume.top
+  $('.taRail .wfList').scrollTop=resume.list
+  $('.taOverview').scrollTop=resume.overview
+ }else if(i===13)$('.work .mnBack')?.focus({preventScroll:true})
+ else if(direct)resumeView(i)
+}
+function validCountDraft(){
+ const count=page===2&&document.activeElement?.matches?.('input[data-count]')&&document.activeElement
+ return !count||count.reportValidity()
 }
 async function save(as=false){
+ if(!validCountDraft())return false
+ if(page===4&&flowUI.commitActive?.()===false)return false
  let f=file
  if(as||!file)f=await invoke('save_file',{suggested:m.name.replace(/[\\/:*?"<>|]/g,'_')+'.molp'})
  if(!f)return false
+ saving=true
+ $('.wait').hidden=true
+ showSaveState()
+ try{return await writeProject(f)}
+ finally{saving=false;showSaveState()}
+}
+async function writeProject(f){
+ const first=!file
  if(page===11&&!await prepareUnified('save'))return false
  const fork=!!file&&f.toLowerCase()!==file.toLowerCase()
  if(fork&&m.workflow?.steps.length){
   officialCatalog??=await rpc('officialCatalog');await readProjectRuns()
   if(historyError)throw Error(historyError)
  }
+ const sent=editVersion
  const data=await rpc('save',{project:fork&&m.workflow?.steps.length?flowUI.fork():m,file:f,fork,revision:f===file?revision:null})
+ // A response acknowledges only the draft sent. Keep edits made while the
+ // file was being written. Do not attach them to another project's fork.
+ const edited=()=>sent!==editVersion||page===4&&!!$('[data-wf-duration][data-pending-unit]')
+ if(fork&&edited()){
+  toast('已另存为 '+base(data.file)+' · 后续修改仍在原项目，尚未保存')
+  return false
+ }
  if(fork){m=data.project;projectRuns=[];historyError=''}
- m.name=data.project.name;m.projectId=data.project.projectId;file=data.file;revision=data.revision;dirty=false
- await refresh();draw(false);toast('已保存 · '+base(file));return true
+ if(!edited())m.name=data.project.name
+ m.projectId=data.project.projectId;file=data.file;revision=data.revision
+ if(!edited())dirty=false
+ await refresh()
+ if(edited()){
+  changed()
+  toast('已保存上次内容 · 后续修改尚未保存')
+  return false
+ }
+ const field=document.activeElement
+ const key=field?.closest?.('.content,footer')&&['data-flow-setting','data-key','data-wf-duration','data-count','id'].find(a=>field.hasAttribute(a))
+ draw(false)
+ if(key&&!fork){
+  const attr=key+'="'+CSS.escape(field.getAttribute(key))+'"'
+  const next=$(':is(.content,footer) ['+attr+']')
+  if(next&&next.value===field.value){
+   next.focus({preventScroll:true})
+   if(field.selectionStart!=null)next.setSelectionRange(field.selectionStart,field.selectionEnd,field.selectionDirection)
+  }
+ }
+ if(first||fork)toast('已保存 · '+base(file))
+ return true
 }
 async function openProject(f){
+ if(!validCountDraft())return
+ if(page===4&&flowUI.commitActive?.()===false)return
  if(dirty&&!await ask('放弃未保存的修改？',hint('可以取消后先保存当前项目。'),'放弃修改'))return
- let next=f?await rpc('open',{file:f}):{project:blank(),file:'',revision:''}
- leaveWorkbench()
+ const before=editVersion
+ const next=f?await rpc('open',{file:f}):{project:blank(),file:'',revision:''}
+ // Read with the destination's scope. Initialisation failure must not pair the
+ // current editor with another project's data or discard the current draft.
+ const {projectLibrary,projectRoot}=next.project
+ const space=next.file&&projectLibrary?{file:next.file,project:{projectLibrary,projectRoot}}:null
+ const snapshot=await librarySnapshot((method,params)=>invoke('rpc',{method,params:{...params,space}}),libraryRefs(next.project))
+ if(before!==editVersion||page===4&&$('[data-wf-duration][data-pending-unit]'))throw Error('当前项目有新的修改，已保留原项目。请确认后重新打开。')
+ leavePageRead()
+ flowUI.leave()
+ analysisReturn=undefined
+ ++libraryVersion
  file=next.file;revision=next.revision;m=next.project;projectRuns=[];buildProblem=null;historyError='';dirty=false;page=0
- await refresh();draw()
+ applyLibrary(snapshot.d,snapshot.items)
+ draw()
  const err=[...m.components,m.input,...m.adsorption.guests,m.adsorption.guest].filter(r=>r&&bad(r))
- if(err.length)await notice('项目组分需要检查',err.map(r=>r.key+' · '+bad(r)).join('\n')+'\n请恢复个人库中的原文件，或移除后重新选择。相关任务已禁用。')
+ if(err.length)await notice('项目组分需要检查',err.map(r=>r.key+' · '+bad(r)).join('\n')+'\n请恢复对应组分库中的原文件，或重新选择。项目库可在「个人组分库」中切换配方引用。相关任务已禁用。')
  return true
 }
 async function use(key,asInput,expectedHash){
@@ -223,10 +428,11 @@ async function use(key,asInput,expectedHash){
  info[key]=i
  if(expectedHash&&i.hash!==expectedHash)throw Error('入库文件已变化，请重新核对。')
  const ref={key,hash:i.hash}
- if(asInput){m.input=ref;changed();if(page===4&&flowUI.isLocator())draw(false);else{await go(4);flowUI.attach(ref)}return}
+ if(asInput){const previousInput=m.input;m.input=ref;changed();if(page===4&&flowUI.isLocator())draw(false);else{await go(4);flowUI.attach(ref,{previousInput})}return}
  if(i.periodic)throw Error('此结构已有周期性晶胞，可选择「用于计算」。')
  const r=m.components.find(r=>r.key===key)
  if(r&&bad(r))throw Error('同名文件已变化，请先从配方移除旧引用。')
+ if(r?.count>=2147483647)throw Error('数量已达到上限')
  if(r)r.count++;else m.components.push({...ref,count:1})
  changed();await go(2)
 }
@@ -314,7 +520,7 @@ async function question(all=false){
  const c=env.compatibility
  const detected=c?.version?'检测到的 MS 版本为 '+c.version+(c.source==='directory'?'（根据安装目录推断）':'')+'。':'本机 MS 版本尚未确认。'
  const note='MolNest 的参数目录参考 MS 23.1。'+detected+(c?.level==='reference'?'':'请按实际版本核对模块、参数和输入格式，未核实的项目请明确标注。')
- const q=note+(env.support?'已按本机 MaterialsScript 帮助核对。不要推荐标为不可用的设置，帮助无法核实的功能请单独注明。':'')+'\n'+(page===4&&!flowUI.isLocator()?flowUI.guide():makeGuidance(historyError?null:projectRuns,page===8&&all))
+ const q=page===13?segmentsQuestion():note+(env.support?'已按本机 MaterialsScript 帮助核对。不要推荐标为不可用的设置，帮助无法核实的功能请单独注明。':'')+'\n'+(page===4&&!flowUI.isLocator()?flowUI.guide():makeGuidance(historyError?null:projectRuns,page===8&&all))
  const v=await ask(page===8?'生成提问 · '+(all?'全部分析':'当前分析'):'生成提问','<label class="field guidance">复制前可自行编辑，不会自动联网发送<textarea class="val" rows="10" data-key="text">'+esc(q)+'</textarea></label>','复制')
  if(v)await copy(v.text)
 }
@@ -326,6 +532,15 @@ async function submitOfficial(){
  const r=await rpc('submit',{file,revision,kind:'official',...gate.params})
  await go(5);toast('已提交 '+r.id)
 }
+function externalSources(){
+ return (m.archive?.records||[]).filter(r=>!r.unavailable&&(r.status==='completed'||r.status==='unknown'&&r.standalone))
+  .flatMap(r=>r.files.filter(f=>['structure','trajectory'].includes(f.type)).map(f=>({item:f,title:(r.standalone?'独立文件 · 待核实 · ':'外部 · 已完成 · ')+r.name+' · '+base(f.path)})))
+}
+async function useArchiveFile(item,record){
+ if(record.unavailable||!(record.status==='completed'||record.standalone&&record.status==='unknown'))throw Error('请先核实外部记录状态')
+ const v=await rpc('archiveFile',{item})
+ await flowUI.external(v,record)
+}
 async function chooseAnalysisTrajectory(){
  await readProjectRuns()
  if(historyError)throw Error(historyError)
@@ -333,10 +548,12 @@ async function chooseAnalysisTrajectory(){
   const tag=base(j.jobDir||'').match(/^(\d+)_/)?.[1]
   return [o.key,[tag?'#'+tag:j.name,'第 '+o.step+' 步',officialTasks[o.task]||o.task,base(o.path)].join(' · ')]
  }))
+ const outside=externalSources().filter(x=>x.item.type==='trajectory')
+ sources.push(...outside.map((x,i)=>['external:'+i,x.title]))
  if(!sources.length)throw Error('本项目暂无可用轨迹。可直接选择 XTD 文件，或先打开包含动力学结果的项目。')
  const choice=await ask('选择项目轨迹',select('key','共用输入',sources[0][0],sources)+hint('全部分析共用此轨迹。更换后请核对原子顺序和分组。'),'选择')
  if(!choice)return
- const v=await rpc('flowFile',{key:choice.key})
+ const v=choice.key.startsWith('external:')?await rpc('archiveFile',{item:outside[Number(choice.key.slice(9))].item}):await rpc('flowFile',{key:choice.key})
  return setAnalysis('source',v.path)
 }
 async function analysisResultAction(op,button){
@@ -368,6 +585,10 @@ async function analysisResultAction(op,button){
  toast('已载入 '+items.length+' 项分析，尚未提交。')
 }
 async function action(op,button){
+ if(page===4&&flowUI.commitActive?.()===false)return
+ if(op.startsWith('seg:'))return segmentsAction(op)
+ if(op.startsWith('space:'))return spaceAction(op)
+ if(op.startsWith('archive:'))return archiveAction(op)
  if(op.startsWith('ta:'))return trajectoryUI.action(op.slice(3))
  if(op.startsWith('taResult:')||op.startsWith('taRetry:'))return analysisResultAction(op,button)
  if(op.startsWith('wf:'))return flowUI.act(op)
@@ -381,7 +602,6 @@ async function action(op,button){
  switch(key){
  case 'fold':button.classList.toggle('open');syncFold(button);return
  case 'goto':return go(k,true)
- case 'recipeHydrogen':return recipeHydrogen()
  case 'analysis':return setAnalysis('analysis',arg)
  case 'analysisFile':{
   const f=await invoke('pick_file',{kind:page===8?'trajectory':'xsd'})
@@ -395,16 +615,20 @@ async function action(op,button){
  case 'recent':return openRecent(button.closest('[data-recent-file]').dataset.recentFile)
  case 'save':case 'saveas':return save(key==='saveas')
  case 'import':return addFile(await invoke('pick_file',{kind:'structure'}))
- case 'choose':return go(6)
+ case 'choose':return go(6,true)
  case 'builtForce':return useForForce(m.builds[k])
  case 'build':return performBuild()
- case 'exportXsd':return exportModel(keys[k])
- case 'libraryInfo':return detailsForLibrary(keys[k])
+ case 'exportXsd':case 'libraryInfo':case 'add':case 'input':{
+  const ref=button.closest('[data-library-key]')?.dataset.libraryKey
+  if(!ref||!keys.includes(ref))throw Error('组分库已变化，请刷新后重新选择文件。')
+  if(key==='exportXsd')return exportModel(ref)
+  if(key==='libraryInfo')return detailsForLibrary(ref)
+  return use(ref,key==='input')
+ }
  case 'detail':return conformerDetails(m.builds[k])
- case 'runInfo':return runInfo(k)
+ case 'runInfo':return runInfo(button.dataset.runId)
  case 'builtAdd':case 'builtInput':return use(m.builds[k].key,key==='builtInput',m.builds[k].hash)
- case 'add':case 'input':return use(keys[k],key==='input')
- case 'minus':case 'plus':m.components[k].count=Math.max(1,m.components[k].count+(key==='plus'?1:-1));break
+ case 'minus':case 'plus':m.components[k].count=Math.min(2147483647,Math.max(1,m.components[k].count+(key==='plus'?1:-1)));break
  case 'remove':m.components.splice(k,1);break
  case 'box':m.boxMode=k?'density':'length';break
  case 'module':m.module=modId[k];break
@@ -443,8 +667,8 @@ async function action(op,button){
  }
  case 'result':return addFile(jobs[k].outputDocument)
  case 'workbench':return go(4,true)
- case 'currentJobs':await go(5);jobFilter='project';return draw(false)
- case 'jobs':return go(5)
+ case 'currentJobs':return go(5,true,'project')
+ case 'jobs':return go(5,true)
  case 'log':return notice('任务日志 · 最近 12,000 字符',await rpc('log',{id:jobs[k].id}))
  case 'copywork':return copy(jobs[k].workDir)
  case 'copydir':return copy(jobs[k].jobDir)
@@ -493,13 +717,17 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('[data-op]')
  if(b){
   const op=b.dataset.op
-  guard(()=>action(op,b),op==='open'||op==='new'||op.startsWith('recent:')||op.startsWith('goto:')&&op!=='goto:4'&&op!=='goto:11')
+  const destination=op==='workbench'||op==='goto:11'?4:op.startsWith('goto:')?Number(op.slice(5)):null
+  if(pageRead?.loading&&pageRead.to===destination)return
+  guard(()=>action(op,b),destination!==null||op==='search'||op==='open'||op==='new'||op.startsWith('recent:'))
  }
 })
 document.addEventListener('input',({target:t})=>{
  if(page===4&&!t.closest('dialog')&&flowUI.input(t))return
  if(t.id==='filter')for(const d of document.querySelectorAll('[data-filter]'))d.style.display=d.dataset.filter.toLowerCase().includes(t.value.toLowerCase())?'':'none'
  if(t.id==='geometryLimit')return editGeometryLimit(t)
+ // Keyboard saves and native close can run before the browser emits change.
+ if(t.dataset.count!==undefined&&!t.closest('dialog'))return updateQuantity(t,false)
  if(t.closest('dialog')||!t.dataset.key)return
  if(t.dataset.key.startsWith('packOptions.'))return updatePackingOption(t)
  if(t.dataset.key.startsWith('research.')){
@@ -509,26 +737,39 @@ document.addEventListener('input',({target:t})=>{
  let a=m,ks=t.dataset.key.split('.'),last=ks.pop()
  for(const k of ks)a=a[k]
  const trajectory=t.dataset.key.startsWith('research.trajectory.')
+ if(trajectory&&/^selection[AB]$/.test(last)&&a[last]&&a['group'+last.at(-1)]==null)
+  a['group'+last.at(-1)]='Set'
  a[last]=t.type==='number'?(t.value===''&&(ks[0]==='restraints'||trajectory)?'':Number(t.value)):t.value
  if(trajectory)trajectoryUI.sync()
  changed()
 })
+function updateQuantity(t,commit){
+ const r=m.components[Number(t.dataset.count)]
+ if(!r||!t.isConnected)return
+ const v=t.valueAsNumber
+ if(!Number.isSafeInteger(v)||v<1||v>2147483647){
+  if(!commit){changed();return}
+  t.value=r.count
+  toast('数量须为 1 到 2147483647 之间的整数')
+  return
+ }
+ if(commit)t.value=v
+ if(v===r.count)return
+ r.count=v
+ changed()
+ t.closest('.table').children[3].textContent=bad(r)||info[r.key].charge==null?'—':info[r.key].charge*r.count
+ const prev=beforeDraw()
+ $('.prop').innerHTML=recipe()[1]
+ afterDraw(prev)
+ $('footer .number').textContent='总形式电荷 '+totals().charge
+}
 document.addEventListener('change',({target:t})=>{
  if(t.closest('dialog'))return
  if(t.id==='geometryLimit')return t.reportValidity()
  if(t.dataset.key?.startsWith('packOptions.'))return finishPackingOption(t)
  if(t.dataset.key&&t.type==='number'&&(!t.checkValidity()||!t.value||(+t.value<=0&&!t.dataset.key.startsWith('research.')&&t.dataset.key!=='adsorption.equilibrationSteps')))toast('数值超出范围，请检查后再保存。')
  if(t.dataset.key==='name')$('header b').textContent=t.value
- if(t.dataset.count!==undefined){
-  const v=+t.value,r=m.components[Number(t.dataset.count)]
-  if(Number.isSafeInteger(v)&&v>=1&&v<=2147483647){r.count=v;changed()}else toast('数量须为正整数')
-  t.value=r.count
-  t.closest('.table').children[3].textContent=bad(r)||info[r.key].charge==null?'—':info[r.key].charge*r.count
-  const prev=beforeDraw()
-  $('.prop').innerHTML=recipe()[1]
-  afterDraw(prev)
-  $('.number').textContent='总形式电荷 '+totals().charge
- }
+ if(t.dataset.count!==undefined)return updateQuantity(t,true)
  if(t.dataset.task){
   const a=m.choices[m.module],s=t.dataset.task
   if(t.checked)a.push(s);else if(a.includes(s))a.splice(a.indexOf(s),1)
@@ -540,30 +781,46 @@ document.addEventListener('keydown',e=>{
  const op={s:e.shiftKey?'saveas':'save',o:'open',n:'new'}[e.key.toLowerCase()]
  if(op){e.preventDefault();guard(()=>action(op),op==='open'||op==='new')}
 })
-let polling=false
+let polling=false,lastPulse=0,pulsePending=false
+async function updateMini(){
+ if(!liveProgressSupported||document.hidden||busy||page===5||polling||pulsePending)return
+ // Refresh frequently for active work, and only occasionally for an idle desktop.
+ if(performance.now()-lastPulse<30000&&lastPulse)return
+ pulsePending=true
+ const view=$('.work')
+ try{
+  const rows=await rpc('activeJobs')
+  if(page!==5&&view===$('.work')&&!busy){
+   lastPulse=rows.length?0:performance.now()
+   window.mnPulse?.update(rows)
+  }
+ }catch{
+  if(view===$('.work')&&page!==5){lastPulse=performance.now();window.mnPulse?.update(null)}
+ }
+ finally{pulsePending=false}
+}
+
+function readingJob(){
+ const selection=window.getSelection()
+ return !!$('.content :is(input,select,textarea):focus')||
+   (!selection.isCollapsed&&$('.content').contains(selection.anchorNode))
+}
 setInterval(async()=>{
- if(page!==5||document.hidden||dialog.open||polling||busy||$('.prop input:focus'))return
+ if(page!==5)return updateMini()
+ if(document.hidden||dialog.open||polling||busy||readingJob())return
+ const visit=$('.work')
  polling=true
  try{
-  const [next,q]=await Promise.all([rpc('jobs'),rpc('queue',{action:'info'})])
-  if(page!==5||busy||dialog.open||JSON.stringify(next)===JSON.stringify(jobs)&&q.maxCores===queueInfo.maxCores)return
-  // A newly arrived verification panel on an earlier item must not shift the open rows.
-  const paths=[...document.querySelectorAll('[data-job] details[open]')].map(el=>{
-   const job=el.closest('[data-job]'),row=el.closest('.jobAnalysis')
-   const item=row?[...job.querySelectorAll('.jobAnalysis')].indexOf(row):-1
-   return [job.dataset.job,item,[...(row||job).querySelectorAll('details')].indexOf(el)]
-  })
-  jobs=next;queueInfo=q;draw(false)
-  const cards=new Map([...document.querySelectorAll('[data-job]')].map(el=>[el.dataset.job,el]))
-  for(const [id,index,i] of paths){
-   const card=cards.get(id),scope=index<0?card:card?.querySelectorAll('.jobAnalysis')[index]
-   const item=scope?.querySelectorAll('details')[i]
-   if(item)item.open=true
-  }
+  const {jobs:next,info:q}=await queueSnapshot()
+  if(page!==5||visit!==$('.work')||busy||dialog.open||readingJob())return
+  window.mnPulse?.update(next)
+  window.MNLiveChart?.refresh()
+  if(['maxCores','availableCores','waiting','active','blocked'].every(k=>q[k]===queueInfo[k])&&JSON.stringify(next)===JSON.stringify(jobs))return updateQueueMemory(q)
+  renderQueueUpdate(next,q)
  }
- catch(e){toast(String(e))}finally{polling=false}
+ catch(e){if(page===5&&visit===$('.work'))toast(String(e))}finally{polling=false}
 },6000)
-draw();guard(load)
+draw();guard(startup)
 
 function confirmClose(){
  return new Promise(resolve=>{
@@ -586,6 +843,8 @@ function confirmClose(){
 
 window.requestClose=async()=>{
  if(busy||dialog.open){toast('请先完成当前操作');return}
+ if(page===4&&flowUI.commitActive?.()===false)return
+ if(!validCountDraft())return
  if(!dirty)return invoke('close_confirmed')
  await guard(async()=>{
    const choice=await confirmClose()

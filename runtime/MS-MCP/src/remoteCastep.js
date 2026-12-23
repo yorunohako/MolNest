@@ -125,28 +125,19 @@ sub write_castep_convergence_csvs {
 `;
 }
 
-export const legacyCarbonCastepSettings = Object.freeze({
-  XCFunctional: "PBE",
-  Pseudopotentials: "OTFG ultrasoft",
-  UseDFTD: "Yes",
-  DFTDMethod: "TS",
-  UseCustomEnergyCutoff: "Yes",
-  EnergyCutoff: 326.5,
-  KPointDerivation: "Gamma",
-  MaximumSCFCycles: 100,
-  EnergyTolerancesScope: "Atom",
-  SCFConvergence: 2.0e-6,
-  DensityMixingScheme: "Pulay",
-  Smearing: 0.1,
-  CellOptimization: "None",
-  OptimizationAlgorithm: "LBFGS",
-  MaxIterations: 100,
-  EnergyConvergence: 1.0e-5,
-  ForceConvergence: 0.03,
-  DisplacementConvergence: 1.0e-3,
-  CalculateCharge: "Hirshfeld",
-  CalculateSpin: "Hirshfeld",
-});
+// Use the same explicit choices for native documents and Script Job drivers.
+export function remoteCastepSettings(task, commonSettings = {}) {
+  const spin = task.initialSpin == null
+    ? { SpinTreatment: "Non-polarized", ...commonSettings }
+    : {
+        ...commonSettings,
+        SpinTreatment: "Collinear",
+        UseFormalSpin: "No",
+        InitialSpin: Number(task.initialSpin),
+        OptimizeTotalSpin: "Yes",
+      };
+  return { ...spin, ...task.settings };
+}
 
 function safeName(value, fallback = "job") {
   return String(value || fallback)
@@ -156,26 +147,13 @@ function safeName(value, fallback = "job") {
     .slice(0, 80) || fallback;
 }
 
-export function buildRemoteCastepBatchScript({ batchName, tasks, commonSettings = {}, cores = 48 }) {
+export function buildRemoteCastepBatchScript({ batchName, tasks, commonSettings = {}, cores = 1 }) {
   const safeBatch = safeName(batchName, "remote_castep_batch");
-  const requestedCores = Math.max(1, Math.trunc(Number(cores) || 48));
+  if (!Number.isSafeInteger(cores) || cores < 1) throw new Error("Expected a positive processor count.");
   const taskBlocks = tasks.map((task) => {
     const sourceDocument = String(task.documentName);
     const calculationName = safeName(task.calculationName || `${sourceDocument}_spin${task.initialSpin}`);
-    const spinSettings = task.initialSpin === null || task.initialSpin === undefined
-      ? { SpinTreatment: "Non-polarized" }
-      : {
-          SpinTreatment: "Collinear",
-          UseFormalSpin: "No",
-          InitialSpin: Number(task.initialSpin),
-          OptimizeTotalSpin: "Yes",
-        };
-    const settings = {
-      ...legacyCarbonCastepSettings,
-      ...commonSettings,
-      ...spinSettings,
-      ...(task.settings || {}),
-    };
+    const settings = remoteCastepSettings(task, commonSettings);
     const settingsText = settingsToPerl(settings);
     return `
 {
@@ -231,7 +209,7 @@ use strict;
 use warnings;
 use IO::Handle;
 use MaterialsScript qw(:all);
-$ENV{DSD_NumProc} = ${requestedCores};
+$ENV{DSD_NumProc} = ${cores};
 
 sub csv_escape {
     my ($value) = @_;

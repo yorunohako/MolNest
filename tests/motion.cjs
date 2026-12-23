@@ -1,7 +1,7 @@
 const {chromium}=require('playwright')
 const path=require('path'),assert=require('node:assert/strict')
 ;(async()=>{
- const browser=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+ const browser=await chromium.launch({...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'}),headless:true})
  try{
  const p=await browser.newPage({viewport:{width:1120,height:720}})
  const errors=[]
@@ -22,7 +22,8 @@ const path=require('path'),assert=require('node:assert/strict')
  },selector),selector)
  await wait(350)
  await match('.nav.active')
- const f=p.locator('.prop [data-op=fold]').first()
+ // The project workspace is now collapsed initially. Reverse an open section.
+ const f=p.locator('.prop [data-op=fold]').filter({hasText:'MS 输出位置'})
  await f.click()
  await wait(70)
  const reverse=await f.evaluate(el=>{
@@ -41,7 +42,7 @@ const path=require('path'),assert=require('node:assert/strict')
   const y=()=>document.querySelector('aside .plate').getBoundingClientRect().y
   const prev=y(),a=springs.get(document.querySelector('aside .plate')).axes[1]
   document.querySelector('aside [data-op="goto:1"]').click()
-  // Loading the editor now refreshes the library before the selection moves.
+  // The new selection must inherit velocity even if it mounts synchronously.
   for(let n=0;busy&&n<32;n++)await Promise.resolve()
   const b=springs.get(document.querySelector('aside .plate')).axes[1]
   if(!(a.v>0&&a.v===b.v&&b.goal<a.goal))throw Error('navigation velocity lost')

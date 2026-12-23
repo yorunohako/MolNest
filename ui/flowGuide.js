@@ -40,7 +40,14 @@ function flowGuide({project={},steps=[],active,history,auto,cores,source,catalog
   const ref=s.source
   if(ref?.step){
    const n=stepNo(ref.step)
-   return n&&n<=i?'指定第 '+n+' 步结果':'指定来源已失效，请检查步骤顺序'
+   if(n&&n<=i)return '指定第 '+n+' 步结果'
+   const upstream=records.find(j=>j.kind==='workflow'&&j.parameters?.tasks?.some(t=>t.id===ref.step))
+   if(upstream&&['running','submitted','preparing','queued','unknown'].includes(upstream.status)){
+    requested.add(upstream)
+    const pos=upstream.parameters.tasks.findIndex(t=>t.id===ref.step)+1
+    return '等待上游 '+tag(upstream)+'第 '+pos+' 步结果'
+   }
+   return '指定来源已失效，请检查步骤顺序'
   }
   if(ref?.key||ref?.path){
    const matches=o=>ref.key?o.key===ref.key:o.path===ref.path

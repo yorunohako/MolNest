@@ -46,6 +46,9 @@
   return why?why+' 可将分组改为全体系。':''
  }
  window.trajectoryIssue=data=>{
+  if(['RDF','HydrogenBonds','Coordination'].includes(data.analysis)&&
+    (trajectoryGroup(data,'selectionA').kind==='All')!==(trajectoryGroup(data,'selectionB').kind==='All'))
+   return '分组 A 和 B 须同时指定，或均选择全体系。'
   const t=researchTarget('trajectory',data.analysis)
   return !window.msFit||!t?'':required(t)||checkGroups(t,data)
  }
@@ -146,13 +149,13 @@
   if(!t)return
   const base=required(t)
   if(base){
-   for(const el of document.querySelectorAll('.analysisFields [data-key],[data-group-preset]'))disable(el,base)
+   for(const el of document.querySelectorAll('.analysisFields [data-key]'))disable(el,base)
    return
   }
   if(module==='trajectory'){
    const why=groupIssue(t)
    if(!why)return
-   for(const el of document.querySelectorAll('[data-group-preset], [data-key^="research.trajectory.selection"]'))disable(el,why)
+   for(const el of document.querySelectorAll('[data-key^="research.trajectory.selection"]'))disable(el,why)
    for(const el of document.querySelectorAll('[data-key^="research.trajectory.group"]')){
     for(const opt of el.options)if(opt.value!=='All')disable(opt,why)
     if(el.value==='All')disable(el,why)

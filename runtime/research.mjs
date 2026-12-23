@@ -1,7 +1,7 @@
 import path from 'node:path'
 import {isDeepStrictEqual} from 'node:util'
 import fs from 'node:fs'
-import {groupModes,parseGroups} from './MS-MCP/src/trajectoryGroups.js'
+import {groupModes,parseGroups,parseRecipe} from './MS-MCP/src/trajectoryGroups.js'
 const fields={
  selectionA:['原子集合 A','',null],selectionB:['原子集合 B','',null],
  cutoff:['截断距离 (Å)',10,.02,1000],binWidth:['分箱宽度 (Å)',.1,.0001,1000],
@@ -17,7 +17,7 @@ import {capacity} from './capacity.mjs'
 export const catalog={
  trajectory:{tool:'ms_trajectory_analysis',label:'轨迹分析',results:'.std',items:{
  RDF:['径向分布 RDF',sets,'同时指定 A、B，或均选全体系。双组结果默认打开 A–B 表，同时保留两组各自的 RDF。'],
- MSD:['均方位移 MSD',['selectionA'],'选水氧可跟踪每个水分子的氧原子。氧分子组统计 O₂ 的原子位移，不等同于分子质心位移。'],
+ MSD:['均方位移 MSD',['selectionA'],'按所选原子统计位移。选择整个组分时，结果也不等同于分子质心位移。'],
  Diffusion:['扩散系数',['selectionA'],'需至少 7 个等时间间隔的帧。7 至 12 帧使用 100% 最大滞后范围，仅供流程检查。更长轨迹沿用 MS 默认，请核对单位和 MSD 线性区间。'],
  Coordination:['配位数',sets,'恒体积用 RDF 积分，变体积 P1 轨迹逐帧统计每个 A 周围的 B，排除自身。变体积时截断距离最多为各帧最小晶胞高度的一半。第一配位层请参考同组 RDF 第一谷。'],
  HydrogenBonds:['氢键统计',['selectionA','selectionB','hb','minAngle'],'可逐帧计数全体系氢键，或按供体与受体重原子统计 A、B 之间的氢键。每组供体–氢–受体编号只计一次。']
@@ -34,6 +34,19 @@ export const catalog={
  restraints:{tool:'ms_structure_restraints',label:'结构约束',results:'.xsd',items:{Restraints:['谐和距离约束',[],'为原子对设置目标距离和力常数。']}}
 }
 export const definitions={catalog,fields,groupModes}
+export function groupSummary(parameters,result){
+ return Object.entries(result.groupCounts||{}).map(([side,count])=>{
+   const arg=parameters['selection'+side]
+   const kind=parameters['group'+side]||'Set'
+   let label
+   if(kind==='Recipe'){
+     const {key,formula,element}=parseRecipe(arg)
+     label=path.basename(key).replace(/\.xsd$/i,'')+' · '+formula+' · '+(element?'仅 '+element:'整个组分')+
+       (/^[A-Z][a-z]?$/.test(formula)?'':' · '+result.recipeCounts[side].toLocaleString()+' 个分子')
+   }else label=groupModes[kind][0]+(arg?' '+arg:'')
+   return side+' 组 '+label+' · '+count.toLocaleString()+' 个原子'
+ }).join('，')
+}
 export function researchArgs(module,r){
  if(!Object.hasOwn(catalog,module)||!r)throw Error('请先设置分析模块')
  const entry=catalog[module],task=r.analysis
@@ -49,6 +62,7 @@ export function researchArgs(module,r){
        parameters.forcefields=names
      }else{
        const group='group'+key.slice(-1)
+       if(r[group]===undefined&&v&&!v.trim())throw Error('请填写集合名称，或明确选择全体系')
        if(r[group]!==undefined)parameters[group]=r[group]
        if(v.trim())parameters[key]=v.trim()
      }
@@ -80,6 +94,15 @@ export function trajectoryBatchArgs(m){
   const {parameters}=researchArgs('trajectory',item)
   return {task:parameters.analysis,parameters}
  })
+ // The editor shows research.trajectory at the active row. Refuse a
+ // divergent externally edited .molp rather than running an unseen selection.
+ const active=m.trajectoryPlan.active
+ if(active!=null){
+  const editor=m.research?.trajectory
+  if(!editor?.analysis)throw Error('未找到当前分析类型，请重新选择并保存当前项')
+  const {parameters}=researchArgs('trajectory',editor)
+  if(!isDeepStrictEqual(parameters,tasks[active]?.parameters))throw Error('当前分析与组合列表不一致，请重新核对并保存当前项')
+ }
  return {kind:'research',module:'trajectory',batch:true,tasks,components:[{inputDocument:source}]}
 }
 export function checkResearch(p,staged){
@@ -97,6 +120,7 @@ export function checkResearch(p,staged){
    if(typeof f!=='string'||!path.isAbsolute(f)||path.extname(f).toLowerCase()!==(p.module==='trajectory'?'.xtd':'.xsd'))throw Error('输入文件格式不匹配')
  }
  if(p.module==='trajectory'){
+  if(!p.batch)parseGroups(p.parameters)
   const trj=p.components[0].inputDocument.slice(0,-4)+'.trj'
   const stat=fs.statSync(trj,{throwIfNoEntry:false})
   if(!stat?.isFile()||!stat.size)throw Error('需要与 XTD 同目录、同名的非空 TRJ 轨迹')

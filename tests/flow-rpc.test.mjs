@@ -113,7 +113,7 @@ test('RPC can select a completed prefix from a failed workflow and detects stale
   const outputDocument=put(join(jobDir,'01-Dynamics.xsd'),model('verified'))
   const resultKey='result/'+id+'/01-Dynamics.xsd'
   const job={id,status:'failed',kind:'workflow',module:'Workflow',submittedAt:new Date().toISOString(),
-    projectId:'7732965f-613a-48df-973e-8bad4b9b6657',recipeStamp:recipeStamp({...project,quality:'Fine'}),jobDir,workDir,
+    projectId:'00000000-0000-4000-8000-000000000001',recipeStamp:recipeStamp({...project,quality:'Fine'}),jobDir,workDir,
     steps:[{step:1,id:'a',module:'Forcite',base:'01-Dynamics',task:'Dynamics',status:'completed',outputDocument,outputHash:hash(outputDocument)},
       {step:2,id:'b',module:'Analysis',task:'MeanSquareDisplacement',status:'failed'}]}
   put(join(data,'compute',id,'status.json'),job)
@@ -126,7 +126,7 @@ test('RPC can select a completed prefix from a failed workflow and detects stale
   assert.equal(preview.stale,true)
   assert.ok(preview.warnings.some(w=>w.includes('Fine')&&w.includes('Medium')))
   const fork=structuredClone(project)
-  fork.projectId='4d88c4b7-f39d-4f7e-9b3b-55f818f7e825'
+  fork.projectId='00000000-0000-4000-8000-000000000002'
   assert.equal(rpc('preflight',{project:fork,...params}).stale,true)
   fork.workflow.steps[0].source=null
   assert.throws(()=>rpc('preflight',{project:fork,...params}),/其他项目/)
@@ -205,4 +205,35 @@ test('history retains all submitted IDs while queued, running and after the seco
   assert.deepEqual(job.steps.map(s=>[s.id,s.status]),[['npt','completed'],['nvt','failed']])
   assert.deepEqual(job.outputs.map(o=>[o.stepId,o.type]),[['npt','structure'],['npt','trajectory']])
   assert.equal(rpc('flowFile',{key:job.modelKey}).path,job.steps[0].outputDocument)
+})
+
+test('archived trajectories are read-only references and a changed companion blocks reuse before worker launch',t=>{
+  const {root,file,data,project,rpc}=fixture(t)
+  const xtd=put(join(root,'source.xtd'),'header'),trj=put(join(root,'source.trj'),'frames')
+  const paths=[xtd]
+  const scan=rpc('archiveScan',{paths})
+  assert.equal(scan.records.length,1)
+  const record=scan.records[0]
+  assert.equal(record.status,'unknown')
+  assert.equal(record.standalone,true)
+  const item=record.files[0]
+  assert.deepEqual(rpc('archiveFile',{item}),rpc('flowFile',{path:xtd}))
+  project.archive={roots:paths,records:scan.records}
+  project.segments={segments:[{path:xtd}],bridges:[],cutoff:''}
+  const first=rpc('save',{file,project})
+  assert.equal(read(file).archive.records[0].files[0].path,'./source.xtd')
+  assert.deepEqual(rpc('open',{file}).project.archive,project.archive)
+  put(trj,'frames changed')
+  assert.throws(()=>rpc('archiveFile',{item}),/来源已变化/)
+  assert.throws(()=>rpc('segmentStart',first),/外部轨迹已变化/)
+  assert.equal(fs.existsSync(join(data,'segment-jobs')),false)
+  assert.equal(fs.existsSync(join(data,'compute')),false)
+  const refreshed=rpc('archiveScan',{paths})
+  assert.equal(refreshed.records[0].id,record.id)
+  assert.equal(rpc('archiveFile',{item:refreshed.records[0].files[0]}).trajectoryStamp[1].size,14)
+  assert.equal(fs.readFileSync(trj,'utf8'),'frames changed')
+  const fork=rpc('save',{file:join(root,'fork.molp'),project:{...first.project,segmentResultId:'a'.repeat(16)},fork:true})
+  assert.equal(fork.project.segmentResultId,undefined)
+  assert.notEqual(fork.project.projectId,first.project.projectId)
+  assert.deepEqual(fork.project.archive,project.archive)
 })

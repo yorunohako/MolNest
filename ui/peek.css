@@ -1,0 +1,31 @@
+.content .mnPeek{
+ display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:none;
+ width:25px;height:25px;padding:0;border-radius:50%;cursor:pointer;color:#496581;
+ transition:color var(--mn-quick,120ms),background-color var(--mn-quick,120ms),opacity var(--mn-quick,120ms)
+}
+.content .mnPeek:is(:hover,:focus-visible){background-color:#146bdc14;color:#095da8}
+.content .mnPeek:focus-visible{outline:2px solid currentColor;outline-offset:-1px}
+.libraryRow>.mnPeek{margin-inline:-3px}
+/* Share the help column with the preview. Leave the ordinal available for
+   touch reordering, and keep both hit boxes clear of the delete control. */
+.wfStep[data-wf-index]:has(>.mnPeek){
+ display:grid;grid-template-columns:minmax(0,1fr) 24px auto auto;grid-template-rows:1fr 1fr
+}
+.wfStep[data-wf-index]>.wfPick{grid-area:1/1/3/2}
+.wfStep[data-wf-index]>.wfHelp{grid-area:1/2;align-self:end}
+.wfStep[data-wf-index]>.mnPeek{grid-area:2/2;align-self:start;width:24px;height:24px}
+.wfStep[data-wf-index]>.wfRemove{grid-area:1/3/3/4;align-self:center}
+.wfStep[data-wf-index]>div{grid-area:1/4/3/5}
+dialog:has(.mnPreview){
+ width:min(480px,94vw);overflow-wrap:anywhere;scrollbar-width:thin;
+ transition-duration:var(--mn-local,180ms);transition-timing-function:var(--mn-ease,ease-out)
+}
+.mnPreview{margin:16px 0;user-select:text;font-variant-numeric:tabular-nums}
+.mnPreview .stat{align-items:baseline;gap:14px;margin:8px 0}
+.mnPreview .stat span{min-width:6em}
+.mnPreview .stat b{font-weight:550;text-align:right;white-space:pre-wrap}
+.mnPreview h3{margin:20px 0 12px;padding-top:14px;border-top:1px solid #14171a17}
+.mnPreview .hint{margin-top:14px}
+@media (prefers-reduced-motion:reduce){
+ .mnPeek,dialog:has(.mnPreview){transition:none!important}
+}

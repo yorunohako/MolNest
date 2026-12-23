@@ -14,7 +14,7 @@ const identity={
   hash:z.string().regex(/^[a-f0-9]{64}$/).optional(),
   trajectoryStamp:z.tuple([stamp,stamp]).optional()
 }
-const key=z.string().regex(/^(?:(?:builtin|personal)\/.+\.xsd|result\/[a-f0-9]{16}\/[^\\/]+\.(?:xsd|xtd))$/i)
+const key=z.string().regex(/^(?:(?:builtin|personal|project)\/.+\.xsd|result\/[a-f0-9]{16}\/[^\\/]+\.(?:xsd|xtd))$/i)
 const file=z.string().refine(f=>path.isAbsolute(f)&&/\.(xsd|xtd)$/i.test(f)&&!/[\x00-\x1f]/.test(f),'请选择 XSD 或 XTD 文件')
 const source=z.union([
   z.object({step:id}).strict(),

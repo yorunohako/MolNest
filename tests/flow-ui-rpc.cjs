@@ -49,7 +49,7 @@ function bridge(cmd,{method,params={},kind}={}){
   }
   assert.equal(cmd,'rpc')
   assert.ok(['init','environment','chemStatus','officialCatalog','flowFile','preflight','save','open',
-    'submit','jobs','queue','history','inspect'].includes(method),method)
+    'submit','jobs','queue','queueSnapshot','history','inspect'].includes(method),method)
   if(method==='submit'){
     assert.equal(params.file,project)
     assert.equal(params.kind,'workflow')
@@ -69,8 +69,7 @@ function bridge(cmd,{method,params={},kind}={}){
 
 async function test(){
   prepare()
-  const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||
-    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+  const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
   const p=await browser.newPage({viewport:{width:1360,height:900}})
   p.setDefaultTimeout(14000)
   p.on('pageerror',e=>errors.push(e.message))

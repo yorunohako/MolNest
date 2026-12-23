@@ -140,3 +140,14 @@ test('the real editor and generated prompt agree on units and linked parameters 
  const row=setting(ctx.flowGuide(q),'MaxIterations')
  assert.match(row,/待修正|无效|请输入有效数字/)
 })
+
+test('a running source is described consistently in the plan and the active step',()=>{
+ const input=sample(), source={step:'nvt'}
+ const active={id:'next',module:'Analysis',task:'RadialDistributionFunction',settings:{},source}
+ const text=load()({...input,active,steps:[active],source:'等待上游',history:[{
+    kind:'workflow',projectId:'mine',status:'running',jobDir:'X:/fixtures/019_Dynamics',
+    parameters:{tasks:[{id:'nvt',module:'Forcite',task:'Dynamics'}]}
+ }]})
+ assert.match(text,/等待.*#019.*第 1 步/)
+ assert.doesNotMatch(text,/指定来源已失效/)
+})

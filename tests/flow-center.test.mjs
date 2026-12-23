@@ -120,10 +120,10 @@ test('the journal keeps the original project, the final structure and the workfl
  c.file=j.projectFile
  c.rpc=async()=>[j,w].map(job=>({...job,parameters:{},inputs:[],upstreamIds:[],downstreamIds:[],reviewReasons:[],warnings:[]}))
  await c.readProjectRuns()
- await c.runInfo(0)
+ await c.runInfo(j.id)
  assert.match(calls[0][1],/official\.stp/)
  assert.match(calls[0][1],/official_Files\/Documents\/input1\.xsd/)
- await c.runInfo(1)
+ await c.runInfo(w.id)
  assert.match(calls[1][1],/movie\.xtd/)
  assert.match(calls[1][1],/第 1 步/)
 })

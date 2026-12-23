@@ -41,6 +41,9 @@ function safeName(n){
 }
 // The server handles one RPC per process. Verify the same job once when repeated steps share inputs.
 const resultJobs=new Map()
+import {expandProject,compactProject,getProjectSpace,projectKeys,resolveProjectKey,createProjectLibrary,importProjectXsd} from './projectSpace.mjs'
+// Each helper process handles one call. Nested inputPath requests share its saved workspace.
+let spaceModel={},spaceFile=''
 function output(key){
  const id=/^result\/([a-f0-9]{16})\/[^\\/]+\.(?:xsd|xtd)$/i.exec(key)?.[1]
  if(!id)throw Error('结果引用格式无效')
@@ -57,6 +60,7 @@ function output(key){
  return {...found,projectId:job.projectId,projectFile:job.projectFile,recipeStamp:job.recipeStamp}
 }
 function resolve(key){
+ if(key.startsWith('project/'))return resolveProjectKey(spaceModel,spaceFile,key)
  if(/^result\//i.test(key))return output(key).path
  const [scope,...parts]=key.split('/')
  if(!['builtin','personal'].includes(scope)||!parts.length||!key.toLowerCase().endsWith('.xsd'))throw Error('无效组分路径')
@@ -72,6 +76,9 @@ function inspect(key){
  return {key,...inspectModel(resolve(key))}
  }catch(e){return {key,error:e.code==='ENOENT'?'组分文件缺失':e.message}}
 }
+function inspectKeys(keys=[]){
+ return [...new Set(z.array(z.string()).parse(keys))].map(inspect)
+}
 function library(){
  const keys=[]
  function scan(dir,prefix){
@@ -81,6 +88,10 @@ function library(){
    if(e.isFile()&&/\.xsd$/i.test(e.name))keys.push(prefix+e.name)
  }}
  scan(builtin,'builtin/')
+ if(spaceModel.projectLibrary){
+   try{keys.push(...projectKeys(spaceModel,spaceFile))}
+   catch(e){library.issue=e.message}
+ }
  if(fs.existsSync(prefs.library))scan(prefs.library,'personal/')
  return keys
 }
@@ -117,7 +128,30 @@ const trajectoryPlan=z.object({
   cutoff:analysisValue.optional(),binWidth:analysisValue.optional(),hb:analysisValue.optional(),minAngle:analysisValue.optional()
  })).max(maxAnalysisItems)
 }).refine(v=>v.active<Math.max(1,v.items.length),'当前分析序号不在列表内')
+const absolute=z.string().min(1).refine(f=>path.isAbsolute(f)&&!/[\x00-\x1f]/.test(f),'文件路径无效')
+const stamp=z.object({size:num,mtimeMs:z.number().finite()})
+const attachment=z.object({path:absolute,type:z.enum(['structure','trajectory','project','report','log','other']),
+ label:z.string(),stamp:stamp.optional(),trjStamp:stamp.optional()})
+const archiveRecord=z.object({
+ id:z.string().regex(/^[a-f0-9]{24}$/),name:z.string(),module:z.string(),task:z.string(),at:z.string(),dir:absolute,
+ status:z.enum(['completed','unconverged','failed','running','unknown']),evidence:z.string(),files:z.array(attachment).max(240),
+ ensemble:z.string().optional(),durationPs:num.optional(),retryOf:z.string().optional(),summary:z.string().optional(),
+ standalone:z.boolean().optional(),unavailable:z.boolean().optional()
+})
+const oxygenPair=z.array(analysisValue).length(2)
+const statRequest=z.discriminatedUnion('kind',[
+ z.object({kind:z.literal('pair'),a:analysisValue,b:analysisValue,cutoff:analysisValue.optional()}),
+ z.object({kind:z.literal('bridge'),center:analysisValue,left:z.string().max(8192),right:z.string().max(8192),cutoff:analysisValue})
+])
+const segments=z.object({
+ stats:z.array(statRequest).max(1024).optional(),
+ segments:z.array(z.object({path:absolute,offsetPs:analysisValue.optional(),stepPs:analysisValue.optional()})).max(512),
+ bridges:z.array(z.object({ca:analysisValue,left:oxygenPair,right:oxygenPair})).max(1024),cutoff:analysisValue.optional()
+})
 const project=z.object({
+ projectRoot:z.string().optional(),projectLibrary:z.string().optional(),
+ archive:z.object({roots:z.array(absolute).max(256),records:z.array(archiveRecord).max(5000)}).optional(),
+ segments:segments.optional(),segmentResultId:z.string().regex(/^(?:[a-f0-9]{16})?$/).optional(),
  trajectoryPlan:trajectoryPlan.optional(),
  projectId:z.string().uuid().optional(),goal:z.string().max(2000).default(''),builds:z.array(buildRecord).default([]),
  packOptions:packOptionsSchema.default({}),restraints:restraintSetup,
@@ -149,9 +183,104 @@ function revision(f){return crypto.createHash('sha256').update(fs.readFileSync(f
 function updateRecent(file){
  prefs.recent=[file,...prefs.recent.filter(f=>f!==file)].slice(0,8);atomic(cfgFile,prefs)
 }
+const sameFile=(a,b)=>a&&b&&a.size===b.size&&a.mtimeMs===b.mtimeMs
+function checkArchivedTrajectories(m,paths){
+ if(!m.archive?.records.length)return
+ const key=f=>path.resolve(f).toLowerCase()
+ const needed=new Set(paths.map(key))
+ for(const record of m.archive.records)for(const file of record.files){
+   if(file.type!=='trajectory'||!needed.has(key(file.path)))continue
+   const [xtd,trj]=trajectoryStamp(file.path)
+   if(record.unavailable||!sameFile(file.stamp,xtd)||!sameFile(file.trjStamp,trj))
+     throw Error('外部轨迹已变化或来源缺失，请刷新并核对记录 · '+record.name)
+ }
+}
 async function rpc(method,p){
  if(prefs.installRoot)process.env.MS_INSTALL_ROOT=prefs.installRoot
+ if(p.space){
+   spaceFile=projectFile(p.space.file)
+   spaceModel=p.space.project
+   const {space,...payload}=p
+   p=payload
+ }else if(p.file&&p.project){spaceFile=projectFile(p.file);spaceModel=p.project}
  switch(method){
+ case 'projectCheck':return getProjectSpace(p.project,projectFile(p.file))
+ case 'projectCreate':return createProjectLibrary(p.project,projectFile(p.file))
+ case 'projectImport':{
+   const key=importProjectXsd(p.project,projectFile(p.file),p.inputPath)
+   const item=inspect(key)
+   if(item.error)throw Error(item.error)
+   return item
+ }
+ case 'archiveScan':{
+   const {scanArchive}=await import('./externalArchive.mjs')
+   const records=new Map(),warnings=[]
+   for(const source of new Set(z.array(absolute).min(1).max(256).parse(p.paths))){
+     let found
+     try{found=await scanArchive(source)}catch(e){warnings.push(source+' · '+e.message);continue}
+     for(const item of found.records){
+       const previous=records.get(item.id)
+       if(!previous||item.status==='failed'||previous.status!=='failed'&&
+         (previous.status==='unknown'&&item.status!=='unknown'||item.status===previous.status&&item.files.length>previous.files.length))
+         records.set(item.id,item)
+     }
+     if(records.size>5000)throw Error('外部记录过多，请分项目关联')
+     warnings.push(...found.warnings)
+   }
+   return {records:[...records.values()],warnings}
+ }
+ case 'archiveReveal':{
+   const f=absolute.parse(p.path)
+   if(!/^[a-z]:[\\/]/i.test(f)||/[:"<>|?*]/.test(f.slice(2)))throw Error('请指定本地文件或文件夹')
+   const stat=fs.statSync(f,{throwIfNoEntry:false})
+   if(!stat)throw Error('原始位置已不可用，请刷新来源')
+   const dir=path.resolve(stat.isDirectory()?f:path.dirname(f))
+   const {spawn}=await import('node:child_process')
+   const child=spawn(path.join(process.env.SystemRoot,'explorer.exe'),[dir],{windowsHide:true,stdio:'ignore',detached:true})
+   await new Promise((ok,fail)=>{child.once('spawn',ok);child.once('error',fail)})
+   child.unref();return true
+ }
+ case 'archiveFile':{
+   const item=attachment.parse(p.item),f=item.path
+   if(!(item.type==='structure'&&/\.xsd$/i.test(f)||item.type==='trajectory'&&/\.xtd$/i.test(f)))throw Error('请选择外部结构或轨迹')
+   const validate=()=>{
+     if(!sameFile(fs.statSync(f,{throwIfNoEntry:false}),item.stamp)||
+       item.type==='trajectory'&&!sameFile(fs.statSync(f.slice(0,-4)+'.trj',{throwIfNoEntry:false}),item.trjStamp))
+       throw Error('外部来源已变化或缺失，请刷新后重新核对')
+   }
+   validate()
+   const result=await rpc('flowFile',{path:f})
+   validate()
+   return result
+ }
+ case 'recipeGroups':{
+   const m=project.pick({research:true,components:true,archive:true,projectLibrary:true,projectRoot:true}).parse(p.project)
+   spaceModel=m
+   const source=m.research.trajectory?.source
+   if(source){
+     if(typeof source!=='string'||!/^[a-z]:[\\/].+\.xtd$/i.test(source))throw Error('请选择本地 XTD 轨迹')
+     checkArchivedTrajectories(m,[source])
+   }
+   const {choices,signature,warning}=(await import('./recipeGroups.mjs')).recipeChoices(m,{resolve})
+   return {choices,signature,warning}
+ }
+ case 'segmentTopology':{
+   const f=absolute.parse(p.path)
+   if(!/^[a-z]:[\\/].+\.xtd$/i.test(f))throw Error('请选择本地 XTD 轨迹')
+   const {atoms,bridges}=await (await import('./xtdTopology.mjs')).readTopology(f)
+   return {atoms,bridges}
+ }
+ case 'segmentStart':{
+   const f=projectFile(p.file)
+   if(revision(f)!==p.revision)throw Error('磁盘项目已更改，请重新打开')
+   const model=project.parse(expandProject(read(f),f))
+   const {isDeepStrictEqual}=await import('node:util')
+   if(model.projectId!==p.project?.projectId||!isDeepStrictEqual(model.segments,segments.parse(p.project.segments)))
+     throw Error('项目或分段参数与磁盘不一致，请保存后重试')
+   checkArchivedTrajectories(model,model.segments.segments.map(s=>s.path))
+   return (await import('./segmentWorker.mjs')).startSegments(model,f,data)
+ }
+ case 'segmentStatus':return (await import('./segmentWorker.mjs')).segmentStatus(p.id,data,p.project,projectFile(p.file))
  case 'restraintInfo':{
    const f=restraintSource.parse(p.source)
    const query=z.string().trim().max(100).parse(p.query??'')
@@ -177,8 +306,19 @@ async function rpc(method,p){
    return {path:f,hash:verified?.hash??inspectModel(f).hash}
  }
  case 'recent':return recentProjects()
- case 'init':return {prefs:{...prefs,recent:recentProjects()},keys:library(),definitions}
- case 'inspect':return [...new Set(p.keys)].map(inspect)
+ case 'peek':return (await import('./peek.mjs')).peek(p,{recent:prefs.recent,resolve,projectFile,project,data})
+ case 'liveProgress':return (await import('./liveProgress.mjs')).liveProgress(path.join(data,'compute'),p)
+ case 'activeJobs':{
+   const rows=(await import('./queue.mjs')).history(path.join(data,'compute'))
+   return rows.filter(j=>j.status==='running'||j.status==='submitted').map(j=>{
+    const {id,status,kind,name,module,task,batch,projectFile,jobDir,stage,totalSteps,step,elapsedSeconds,progressAt,alert}=j
+    return {id,status,kind,name,module,task,batch,projectFile,jobDir,stage,totalSteps,step,elapsedSeconds,progressAt,alert,
+     steps:j.steps?.map(({step,status})=>({step,status}))}
+   })
+ }
+ case 'init':return {prefs:{...prefs,recent:recentProjects()},keys:library(),definitions,
+   ...(library.issue?{libraryIssue:library.issue}:{}),items:inspectKeys(p.keys),queueSnapshot:true,liveProgress:true}
+ case 'inspect':return inspectKeys(p.keys)
  case 'preferences':{
    const dir=path.resolve(p.dir)
    if(!fs.statSync(dir).isDirectory())throw Error('请选择目录')
@@ -201,14 +341,15 @@ async function rpc(method,p){
      const next=project.parse(p.project)
      if(!exists&&next.name==='未命名项目')next.name=path.parse(f).name
      if(!next.projectId||p.fork)next.projectId=crypto.randomUUID()
-     atomic(f,next)
+     if(p.fork)delete next.segmentResultId
+     atomic(f,compactProject(next,f,{fork:p.fork}))
    }
-   const model=project.parse(read(f)); updateRecent(f)
+   const model=project.parse(expandProject(read(f),f)); updateRecent(f)
    return {file:f,revision:revision(f),project:model}
  }
  case 'exportXsd':{
    const {key,hash}=ref.parse(p)
-   if(!/^(personal|builtin)\//.test(key))throw Error('请选择组分库中的 XSD 文件')
+   if(!/^(personal|builtin|project)\//.test(key))throw Error('请选择组分库中的 XSD 文件')
    const name=safeName(p.name)
    if(!/^[A-Za-z0-9_-]+$/.test(name))throw Error('文件名只能使用英文字母、数字、下划线和连字符，无需填写 .xsd')
    const localDir=d=>typeof d==='string'&&/^[A-Za-z]:[\\/]/.test(d)&&!/[^\x20-\x7e]|[<>:"|?*]/.test(d.slice(2))
@@ -292,17 +433,30 @@ async function rpc(method,p){
    }
    return result
  }
- case 'jobs':return (await (await import('./compute.mjs')).compute(method,{},data)).map(j=>describeOutputs(j,{poll:true}))
+ case 'jobs':case 'queueSnapshot':{
+   const result=await (await import('./compute.mjs')).compute(method,{},data)
+   const jobs=(method==='jobs'?result:result.jobs).map(j=>describeOutputs(j,{poll:true}))
+   return method==='jobs'?jobs:{jobs,info:result.info}
+ }
  case 'environment':return (await import('./compute.mjs')).compute(method,{readHelp:!!prefs.installRoot},data)
  case 'preflight':case 'submit':{
    const preview=method==='preflight'
    const file=preview&&!p.file?path.join(data,'未保存.molp'):projectFile(p.file)
    if(!preview&&revision(file)!==p.revision)throw Error('磁盘项目已更改，请重新打开')
-   const m=project.parse(preview?p.project:read(file))
+   const m=project.parse(preview?p.project:expandProject(read(file),file))
+   spaceModel=m;spaceFile=file
    const {compute,validate}=await import('./compute.mjs')
    const dispatch=async args=>{
+     const recipe=args.kind==='research'&&args.module==='trajectory'?
+       (await import('./recipeGroups.mjs')).validateRecipeGroups(m,!!args.batch,{resolve}):null
      const inputs=validate(args)
      const checks=await preflight(m,args,inputs,{inspect,resolve,output,officialCatalog,compute,data,preview,unsaved:preview&&!p.file&&!m.outputRoot})
+     if(recipe){
+       checks.fingerprints[inputs[0].inputDocument]=recipe.sourceHash
+       args.recipeTrajectory=recipe.stamp
+       if(recipe.warning)checks.warnings.push(recipe.warning)
+       checks.lines.push('已核对所选配方组分的分子数、元素与首帧成键关系。')
+     }
      if(args.kind==='research'&&args.module==='restraints'){
        const {source,hash,pairs}=m.restraints
        if(!hash||checks.fingerprints[source]!==hash)throw Error('约束源文件已更改，请重新选择并核对原子编号。')
@@ -347,6 +501,8 @@ async function rpc(method,p){
      return dispatch({kind:'official',name:m.name,module:o.module,tasks:[{task:o.task,settings:o.settings}],components:[{inputDocument:o.inputDocument},...o.components],cores:m.cores,resultsDir,logMode:m.logMode==='ask'?'merged':m.logMode})
    }
    if(p.kind==='research'){
+     if(p.module==='trajectory'&&m.research.trajectory?.source)
+       checkArchivedTrajectories(m,[m.research.trajectory.source])
      if(p.batch){
        if(p.batch!==true||p.module!=='trajectory')throw Error('仅轨迹分析支持此组合')
        const logMode=m.logMode==='ask'?z.enum(['merged','separate','both']).parse(p.logMode??'merged'):m.logMode

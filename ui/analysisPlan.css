@@ -1,7 +1,15 @@
 .taEditor .wfHead.row{gap:8px}
-.taEditor .analysisTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.taEditor .wfTools{flex-wrap:wrap}
+.taEditor .wfTools .taSegments{gap:3px;color:#242528}
+.taEditor .taSegments svg{color:#646569}
+@container(max-width:335px){
+ .taEditor .wfHead.row{align-items:flex-start;flex-direction:column;gap:3px}
+ .taEditor .wfHead.row .wfTools{margin-left:-5px}
+}
+.taEditor .analysisTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1.45fr)) repeat(3,minmax(0,1fr))}
 .taEditor .analysisTabs button{width:100%;min-width:0;white-space:normal;line-height:1.4;font-size:12px;padding:8px 3px}
-.taEditor .analysisFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.taEditor .analysisFields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.taEditor .taGroup{min-width:0}
 .taEditor .analysisFields .field{min-width:0}
 .taEditor .analysisFields .field .val{min-width:0;max-width:100%}
 .taEditor .analysisFields .hint{font-size:12px;margin-top:-6px}
@@ -15,15 +23,14 @@
 .taOverview .wfCard .stat{margin:0;padding:7px 0;font-size:13px}
 .taOverview .wfCard .stat b{white-space:nowrap}
 .taOverview .wfIssue{display:flex}
-@container(max-width:575px){
- .taEditor .analysisTabs{grid-template-columns:repeat(3,minmax(0,1fr))}
- .taEditor .analysisTabs button{padding:7px 2px}
-}
 @container(max-width:407px){
  .taEditor .analysisFields{display:block}
  .taEditor .analysisTabs{display:flex;flex-wrap:wrap}
- .taEditor .analysisTabs button{width:auto;flex:1 1 76px}
+ .taEditor .analysisTabs>:is(button,[data-ms-reason]){width:auto;flex:1 1 27%!important}
+ .taEditor .analysisTabs button{padding:7px 2px}
 }
+.taRail .wfStep .wfPick b,.taRail .wfStep .wfPick small{white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
+.taRail .wfStep .wfPick small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 @container steps (max-width:215px){
  .taRail .wfStep{position:relative;flex-wrap:wrap}
  .taRail .wfStep>.wfPick{gap:5px;flex-basis:100%;max-width:100%;padding:9px 5px 5px}

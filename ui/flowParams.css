@@ -1,11 +1,22 @@
 /* Scoped to the workflow editor. The parent controls its width and scrolling. */
 .flowParams{container-type:inline-size;min-width:0;--fp-line:#17191f1c;--fp-ink:#1d1e22;--fp-muted:#6c6f77;color:var(--fp-ink);font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
 .flowParams [hidden]{display:none!important}
-.flowParams .fpToolbar{display:flex;align-items:center;margin:18px 0 3px}
-.flowParams .fpSearch{display:flex;align-items:center;gap:8px;width:100%;height:35px;padding:0 11px;background:#f3f3f5;border:1px solid transparent;border-radius:10px;color:var(--fp-muted)}
+.flowParams .fpToolbar{display:flex;align-items:center;gap:8px;margin:18px 0 3px}
+/* The sticky edge is measured from the padded content area of .work. */
+.work .flowParams{margin-top:12px}
+.work .flowParams .fpToolbar{position:sticky;top:-25px;z-index:2;margin:0 0 -3px;padding:6px 0;background:#f9f9f7}
+@media(max-width:1140px){.work .flowParams .fpToolbar{top:-20px}}
+.work .fpGroup :is(button,summary){scroll-margin-top:49px}
+.work .fpGroup :is(input,select,[tabindex]){scroll-margin-top:76px}
+.work .flowParams.fpSearching{min-height:calc(100vh - var(--header-height) - var(--footer-height) - 72px)}
+.flowParams .fpSearch{display:flex;align-items:center;gap:8px;min-width:0;flex:1;height:35px;padding:0 11px;background:#f3f3f5;border:1px solid transparent;border-radius:10px;color:var(--fp-muted)}
 .flowParams .fpSearch:focus-within{border-color:#a6a8ae;background:#fff}
 .flowParams .fpSearch input{appearance:none;min-width:0;flex:1;margin:0;padding:0;border:0;outline:0;background:transparent;font:inherit;color:var(--fp-ink)}
 .flowParams .fpSearch output{flex:none;font-size:12px}
+.flowParams .fpModified{height:35px;flex:none;gap:6px;padding:0 10px;font-size:12px;font-weight:500;color:#50535a;background:#17191f09;transition:background var(--mn-local,180ms) var(--mn-ease,ease-out),color var(--mn-local,180ms)}
+.flowParams .fpModified:hover{background:#17191f13}
+.flowParams .fpModified[aria-pressed=true]{background:#313237;color:#fff}
+.flowParams .fpModified span{font-variant-numeric:tabular-nums;opacity:.8}
 .flowParams .fpGroup{min-width:0;margin:0;padding:0;border:0;border-bottom:1px solid var(--fp-line)}
 .flowParams .fpGroup:last-child{border-bottom:none}
 .flowParams summary{list-style:none;cursor:pointer;user-select:none}
@@ -24,7 +35,15 @@
 .flowParams .fpControl[tabindex]:focus-visible{outline:2px solid #74767e;outline-offset:2px}
 .flowParams .fpEntry .fpClear{align-self:flex-start;padding:3px 0;color:#a33424;font-size:12px}
 .flowParams .fpEntry>label{display:block;padding:0 23px 0 1px;min-height:20px;margin:0 0 7px;font-size:13px;font-weight:500;line-height:20px;color:#44464d;cursor:text}
+.flowParams .fpChanged>label{padding-right:49px}
+.flowParams .fpReset{position:absolute;right:23px;top:-2px;width:24px;height:24px;padding:0;border-radius:7px;color:#50535a;font:16px/1 "Segoe UI Symbol",sans-serif;transition:background var(--mn-quick,100ms),color var(--mn-quick,100ms)}
+.flowParams .fpReset:hover{background:#17191f10;color:var(--fp-ink)}
+.flowParams .fpEntry:not(.fpChanged)>.fpReset{display:none}
+.flowParams .fpHint:not(:empty){margin:5px 0 0;color:#62656e;font-size:12px}
 .flowParams .fpControl{display:flex;align-items:center;position:relative;min-width:0;height:41px;border:1px solid #d9dade;border-radius:10px;background:#fdfdfd;box-shadow:0 1px 2px #0e111905;transition:border-color .16s,box-shadow .16s}
+/* Only fixed-height controls may defer offscreen layout. Labels, help and
+   group heights must remain exact, and the inline forcefield menu can overflow. */
+.work .fpControl:not(:has(.ffPicker)){content-visibility:auto}
 .flowParams .fpControl:hover{border-color:#a9abb0}
 .flowParams .fpControl:focus-within{border-color:#888b93;background:#fff;box-shadow:0 0 0 3px #1b1c2110}
 .flowParams .fpControl:has([aria-invalid="true"]){border-color:#b44837;background:#fffafa}
@@ -45,6 +64,21 @@
 .flowParams.fpSearching .fpHelp:not([open])+.fpKey{display:block}
 .flowParams .fpError:not(:empty){margin:5px 0 0;color:#a33424;font-size:12px}
 .flowParams .fpEmpty{margin:22px 0;color:var(--fp-muted);text-align:center}
+.offRow #officialForcefield-error:not(:empty){margin-top:5px;color:#a33424}
+.ffPicker{display:flex;align-items:center;position:relative;min-width:0;width:100%;height:100%;border-radius:inherit}
+.flowParams .ffPicker input,.offRow .ffPicker input{padding-right:34px}
+.ffPicker .ffArrow{display:grid;place-items:center;position:absolute;right:2px;width:30px;height:calc(100% - 4px);padding:0;border:0;border-radius:8px;color:#565960}
+.ffPicker .ffArrow:after{content:"";width:6px;height:6px;margin-top:-3px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg)}
+.ffPicker .ffArrow:hover{background:#1b1c2110}
+.ffList{position:fixed;inset:auto;margin:0;padding:5px;border-radius:12px;border:1px solid #17191f26;background:#fff;color:#22252b;font-size:13px;line-height:1.4;box-shadow:0 6px 24px #17191f26;overflow:auto;overscroll-behavior:contain}
+.ffList:not([popover]){position:absolute;left:0;width:100%;z-index:5}
+.ffList [role=option]{display:flex;align-items:center;min-height:32px;padding:5px 8px;border-radius:7px;cursor:pointer;overflow-wrap:anywhere}
+.ffList [role=option]:before{content:"";width:18px;flex:none}
+.ffList [aria-selected=true]:before{content:"✓";font-weight:600}
+.ffList [aria-disabled=true]{cursor:not-allowed;color:#777a80}
+.ffList [aria-disabled=true]:after{content:"本机不可用";margin-left:auto;padding-left:6px;font-size:11px}
+.ffList .ffActive,.ffList [role=option]:not([aria-disabled]):hover{background:#eeeef1}
+.ffList .ffActive{outline:1px solid #777a80;outline-offset:-1px}
 @container (max-width:530px){
   .flowParams .fpGrid{gap:14px 14px;padding-bottom:18px}
   .flowParams .fpControl{height:37px}
@@ -54,7 +88,9 @@
 }
 @container (max-width:389px){
   .flowParams .fpGrid{grid-template-columns:minmax(0,1fr)}
+  .flowParams .fpSearch{padding-inline:7px;gap:4px}
+  .flowParams .fpModified{gap:4px;padding-inline:7px}
 }
 @media (prefers-reduced-motion:reduce){
-  .flowParams .fpControl,.flowParams .fpGroup>summary:after{transition:none}
+  .flowParams .fpControl,.flowParams .fpGroup>summary:after,.flowParams .fpModified,.flowParams .fpReset{transition:none}
 }

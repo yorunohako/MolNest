@@ -3,15 +3,16 @@ import {assertInstalledTasks,scanInstalledHelp} from './msHelpCheck.mjs'
 import {installedTasks} from './preflight.mjs'
 import {msCompatibility} from './msCompatibility.mjs'
 import fs from 'node:fs'
-import {admit,control,digest,dispatch,exclusive,history,write} from './queue.mjs'
+import {admit,control,digest,dispatch,exclusive,history,queueSnapshot,write} from './queue.mjs'
 import {recordSubmission,checkTrajectory,effectiveSettings,trajectoryStamp} from './history.mjs'
 import {checkHarmonics,checkWorkflow,checkTrajectorySnapshots,workflowArgs,workflowOutput} from './flowEngine.mjs'
 import {forceSummary} from './forceSummary.mjs'
 import {verifyStep} from './verification.mjs'
 import {officialCatalog,checkOfficial} from './official.mjs'
 import {packOptionsSchema} from './MS-MCP/src/packingOptions.js'
-import {catalog,checkResearch,definitions} from './research.mjs'
+import {catalog,checkResearch,groupSummary} from './research.mjs'
 import path from 'node:path'
+import {isDeepStrictEqual} from 'node:util'
 import os from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { spawn, execFileSync } from 'node:child_process'
@@ -200,7 +201,9 @@ async function submit(root,p){
   try{
     await write(file(state.jobDir,'request.json'),p)
     const sources=await recordSubmission(record,p,inputs)
-    const snapshots={},trajectorySnapshots={},trackTrajectory=p.kind==='workflow'||p.batch
+    if(p.recipeTrajectory)check(isDeepStrictEqual(p.recipeTrajectory,sources[0].trajectory),
+      '配方核对后轨迹已变化，请重新选择组分')
+    const snapshots={},trajectorySnapshots={},trackTrajectory=p.kind==='workflow'||p.batch||!!p.recipeTrajectory
     const stage=async(src,dest,expected=p.fingerprints?.[src])=>{
       await fs.promises.copyFile(src,dest,fs.constants.COPYFILE_EXCL|fs.constants.COPYFILE_FICLONE)
       if(expected){
@@ -289,6 +292,7 @@ export async function compute(method, params, dataDir) {
     }
     case 'submit': return await submit(root, {cores:1,logMode:'merged',...params})
     case 'jobs': return history(root)
+    case 'queueSnapshot': return queueSnapshot(root)
     case 'queue': return control(root,params,submit)
     case 'openResult': return openResult(root,params)
     default: throw new Error('未知计算操作 ' + method)
@@ -394,7 +398,7 @@ export async function runJob(record, open = connect, pause = delay) {
       }else if(research){
         const [first,second]=p.components
         // Every analysis reads the same staged XTD/TRJ, never a prior result table.
-        if(p.batch)checkTrajectorySnapshots(dir,p.trajectorySnapshots)
+        if(p.batch||p.recipeTrajectory)checkTrajectorySnapshots(dir,p.trajectorySnapshots)
         const args={...parameters,inputDocument:first.inputDocument,cores:p.cores,...(second?{waterDocument:second.inputDocument}:{})}
         log(research.tool+' '+JSON.stringify(args))
         result=await call(research.tool,args)
@@ -512,12 +516,7 @@ export async function runJob(record, open = connect, pause = delay) {
       if(state.reconnecting&&fs.existsSync(dest))check(await digest(output)===await digest(dest),'结果已存在且和原作业不一致')
       else fs.copyFileSync(output,dest,fs.constants.COPYFILE_EXCL)
       if(!research)inputDocument = output
-      const groups=research&&result.groupCounts?Object.entries(result.groupCounts).map(([side,count])=>{
-        const arg=parameters['selection'+side]
-        const kind=parameters['group'+side]||'Set'
-        const label=definitions.groupModes[kind][0]
-        return side+' 组 '+label+(arg?' '+arg:'')+' · '+count.toLocaleString()+' 个原子'
-      }).join('，'):''
+      const groups=research?groupSummary(parameters,result):''
       const summary=task==='ContactAngle'&&Number.isFinite(result.angleDegrees)?
         '单帧表观接触角 '+result.angleDegrees.toFixed(2)+'° · '+({hydrophilic:'亲水侧',hydrophobic:'疏水侧',neutral:'中性'}[result.classification]||'') :
         task==='Diffusion'&&result.diffusion?'扩散系数 '+result.diffusion+'（单位以 MS 报告为准）'+(result.msdMaxFrameLength===100?' · 短轨迹，MSD 最大滞后范围 100%，仅供流程检查':''):
@@ -527,7 +526,7 @@ export async function runJob(record, open = connect, pause = delay) {
       Object.assign(current,{status:'completed',finishedAt:iso(),outputDocument:dest,outputHash:await digest(dest)})
       if(research&&p.module==='force')state.forceSummary=await forceSummary(dest,p.parameters)
       const detail=[constraintNote,groups,summary||verified.summary].filter(Boolean).join(' · ')
-      if(p.batch)Object.assign(current,{summary:detail,groupCounts:result.groupCounts})
+      if(p.batch)Object.assign(current,{summary:detail,groupCounts:result.groupCounts,recipeCounts:result.recipeCounts})
       await save({...(p.batch?{}:{lastOutput:dest,summary:detail}),recipeStamp:p.recipeStamp,progressAt:iso(), ...(pack && {
         atomCount:result.atomCount, lengths:result.lengths,
         moleculeCount:p.components.reduce((n,c) => n+c.count,0)

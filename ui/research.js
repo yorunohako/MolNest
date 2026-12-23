@@ -16,7 +16,11 @@ async function setAnalysis(key,value){
  }
  m.research[module]={...data,analysis,[key]:value}
  if(module==='trajectory')trajectoryUI.sync()
- changed();draw(false)
+ changed()
+ if(module==='trajectory'&&key!=='source'){
+  const focus=key==='analysis'?'.taEditor .analysisTabs .sel':'[data-key="research.trajectory.group'+key.slice(-1)+'"]'
+  trajectoryUI.edit(focus)
+ }else draw(false)
 }
 function trajectoryGroup(data,key){
  const side=key.slice(-1)
@@ -27,48 +31,47 @@ function trajectoryGroup(data,key){
  const [label,fieldName,example]=options[kind]
  return {kind,side,param,label,fieldName,example}
 }
+const structureModes=['Water','WaterO','NonWater','Oxygen','CarboxylO']
+function groupOptions(kind,expanded=structureModes.includes(kind)){
+ const modes=Object.keys(definitions.groupModes).filter(id=>!structureModes.includes(id))
+ if(expanded)modes.push(...structureModes.filter(id=>Object.hasOwn(definitions.groupModes,id)))
+ const options=modes.map(id=>[id,definitions.groupModes[id][0]])
+ if(!expanded)options.push(['more','更多结构筛选…'])
+ if(!kind)options.unshift(['','重新选择分组'])
+ return options
+}
+// Expand just this field. Consume the menu command before either editor can
+// change its model, clear an argument or mark the project dirty.
+document.addEventListener('input',e=>{
+ const target=e.target
+ if(!target.matches('select[data-ta-mode],select[data-key^="research.trajectory.group"]'))return
+ if(target.value!=='more'){
+  target.dataset.previousMode=target.value
+  return
+ }
+ e.stopImmediatePropagation()
+ const previous=target.dataset.previousMode??[...target.options].find(o=>o.defaultSelected)?.value
+ const expanded=target.cloneNode(false)
+ for(const [id,label] of groupOptions(previous,true))expanded.add(new Option(label,id,id===previous,id===previous))
+ target.replaceWith(expanded)
+ expanded.focus({preventScroll:true})
+ if(e.isTrusted&&navigator.userActivation.isActive)expanded.showPicker?.()
+},true)
 function groupField(data,key){
  const {kind,side,param,fieldName,example}=trajectoryGroup(data,key)
- const options=Object.entries(definitions.groupModes).map(([id,[name]])=>[id,name])
- if(!kind)options.unshift(['','重新选择分组'])
- return '<div style="min-width:0">'+select('research.trajectory.'+param,'分组 '+side,kind,options)+
- (fieldName?field('research.trajectory.'+key,fieldName+' '+side,data[key]??'','text','placeholder="'+esc(example)+'"')+hint(example):'')+'</div>'
-}
-function trajectoryPresets(analysis){
- if(analysis==='MSD'||analysis==='Diffusion')return [['水氧','WaterO'],['氧分子','Oxygen']]
- if(analysis==='HydrogenBonds')return [['水与非水','Water','NonWater'],['水与羧酸根氧','Water','CarboxylO'],['水与水','Water','Water']]
- return [['钙与羧酸根氧','Element','CarboxylO','Ca'],['钙与水氧','Element','WaterO','Ca'],['水氧与羧酸根氧','WaterO','CarboxylO']]
-}
-function recipeGroupChoices(){
- return m.components.filter(c=>!bad(c)&&info[c.key]?.formula&&info[c.key].formula!=='H2O').map(c=>{
-  const formula=info[c.key].formula
-  return [formula,nameOf(c.key)+' · '+formula]
- })
-}
-async function recipeHydrogen(){
- const result=await ask('选择与水配对的组分',select('formula','配方组分','',[['','请选择'],...recipeGroupChoices()])+
-  hint('按完整分子式匹配所有同式的连通组分。若有同分异构体、成键变化或组分文件包含多个分子，请改用原子编号或已有集合。'),'填入分组')
- if(!result?.formula)return
- m.research.trajectory={...m.research.trajectory,analysis:'HydrogenBonds',groupA:'Water',selectionA:'',groupB:'Formula',selectionB:result.formula}
- trajectoryUI.sync();changed();draw(false)
+ const options=groupOptions(kind)
+ return '<div class="taGroup">'+select('research.trajectory.'+param,'分组 '+side,kind,options)+
+ (kind==='Recipe'?recipeUI.field(side,data[key]):fieldName?field('research.trajectory.'+key,fieldName+' '+side,data[key]??'','text','placeholder="'+esc(example)+'"')+hint(example):'')+'</div>'
 }
 function groupingHelp(analysis){
- return '<div class="row" style="flex-wrap:wrap">'+trajectoryPresets(analysis).map(([title],i)=>
- '<button class="soft" type="button" data-group-preset="'+i+'">'+esc(title)+'</button>').join('')+
- (analysis==='HydrogenBonds'&&recipeGroupChoices().length?btn('recipeHydrogen','水与配方组分…','soft'):'')+'</div>'+
- hint('按第一帧的固定键连接分组。编号从 1 开始，采用 MS UnitCell 原子顺序。选择不匹配时任务会报错。')
+ const dual=definitions.catalog.trajectory.items[analysis][1].includes('selectionB')
+ return hint('按第一帧的固定键连接分组。原子编号从 1 开始，采用 MS UnitCell 顺序。')+
+  '<div role="status" class="taRecipeNote"></div>'+
+  (dual?'<div role="status" data-ta-pair></div>':'')
 }
 document.addEventListener('change',({target})=>{
  if(!/^research\.trajectory\.group[AB]$/.test(target.dataset.key||''))return
  setAnalysis('selection'+target.dataset.key.slice(-1),'')
-})
-document.addEventListener('click',({target})=>{
- const preset=target.closest('[data-group-preset]')
- if(!preset||page!==8||busy)return
- const {analysis,data}=analysisPage()
- const [,groupA,groupB,selectionA='']=trajectoryPresets(analysis)[Number(preset.dataset.groupPreset)]
- m.research.trajectory={...data,analysis,groupA,selectionA,...(groupB?{groupB,selectionB:''}:{})}
- trajectoryUI.sync();changed();draw(false)
 })
 function analysisSummary(){
  const {group,data,analysis,label,keys}=analysisPage()
@@ -76,7 +79,8 @@ function analysisSummary(){
   const [name,initial]=definitions.fields[k]
   const value=data[k]??initial
   if(k.startsWith('selection')){
-   const {label}=trajectoryGroup(data,k)
+   const {label,kind}=trajectoryGroup(data,k)
+   if(kind==='Recipe')return name+'　'+recipeLabel(value)
    return name+'　'+label+(value?' · '+value:'')
   }
   return name+'　'+(value===''?(k==='forcefields'?'未填写':'全体系'):value)
@@ -113,6 +117,7 @@ async function submitAnalysis(batch=false){
  const invalid=[...document.querySelectorAll('.content input[type=number]')].find(el=>!el.value||!el.checkValidity())
  if(invalid)throw Error('请检查 '+invalid.closest('label').textContent)
  const list=batch?trajectoryUI.items():null
+ if(module==='trajectory')trajectoryUI.check(batch)
  const gate=await review('research',module,batch?{batch:true}:{})
  const body=batch?trajectoryUI.summary(list):hint(analysisSummary())+hint(note)
  const options=batch&&m.logMode==='ask'?select('logMode','日志方式','merged',logOpts.slice(1)):''

@@ -64,7 +64,12 @@ button:not(:disabled):active{scale:.98;transition-duration:80ms}
 .section>button:active svg{scale:.88}
 .section svg{transition:scale .12s}
 .content.in .work,.content.in .prop{animation:settle .2s cubic-bezier(.22,.78,.22,1)}
-@keyframes settle{from{opacity:.36;transform:translateY(4px)}}
+@keyframes settle{from{opacity:.72;transform:translateY(2px)}}
+/* A slow read never covers the sidebar or the window controls. */
+.nav[aria-busy=true]::after{content:'';margin-inline-start:auto;inline-size:10px;block-size:10px;border:1.5px solid currentColor;border-right-color:transparent;border-radius:50%;opacity:0;animation:readDelay .15s .16s forwards,reading .86s .16s linear infinite}
+@keyframes readDelay{to{opacity:.65}}
+@keyframes reading{to{rotate:360deg}}
+@media(prefers-reduced-motion:reduce){.nav[aria-busy=true]::after{animation:readDelay 0s .16s forwards;border-radius:50%;background:currentColor;inline-size:4px;block-size:4px}}
 dialog:has(.closePrompt){width:380px}
 .closePrompt h2{padding-right:30px}
 .closePrompt .cancelClose{position:absolute;top:15px;right:15px;width:30px;height:30px;padding:0;border-radius:50%;color:#606064}
@@ -84,3 +89,15 @@ dialog[open]::backdrop{opacity:1}
  .task:hover,.nav:active svg{transform:none}
 }
 
+
+/* A single back target in the content column. Leave both rails stationary. */
+button.mnBack {
+  display:inline-grid;place-items:center;flex:0 0 30px;align-self:center;
+  width:30px;height:30px;min-width:30px;min-height:30px;
+  padding:0;border-radius:50%;color:#353538;background:rgba(56,56,62,.06);
+  border:1px solid rgba(23,23,28,.05);box-shadow:none;
+}
+button.mnBack:hover {background:rgba(48,48,54,.105);color:#131315}
+button.mnBack:active {background:rgba(48,48,54,.16)}
+button.mnBack:focus-visible {outline:2px solid currentColor;outline-offset:2px}
+button.mnBack svg {display:block;pointer-events:none}

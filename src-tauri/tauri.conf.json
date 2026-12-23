@@ -1,6 +1,6 @@
 {
   "productName": "MolNest",
-  "version": "0.2.10",
+  "version": "0.3.0",
   "identifier": "app.molnest.desktop",
   "build": {
     "frontendDist": "../ui"

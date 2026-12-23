@@ -1,0 +1,10 @@
+button.wfHelp{width:24px;height:24px;padding:0;align-self:center;flex:none;border-radius:50%;color:#2867ab}
+button.wfHelp:is(:hover,[aria-expanded=true]){background:#136cdc15}
+button.wfHelp:focus-visible{outline:2px solid currentColor;outline-offset:0}
+.wfHelpPanel{position:fixed;inset:auto;margin:0;width:min(310px,100vw - 16px);max-height:calc(100vh - 16px);padding:15px 17px;overflow:auto;overscroll-behavior:contain;white-space:normal;overflow-wrap:anywhere;user-select:text;color:#192436;background:#fdfdfd;border:1px solid #1b1d2324;border-radius:14px;box-shadow:0 10px 32px #0d10151e,0 1px 4px #1214150e;font:14px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;text-align:left}
+.wfHelpPanel:focus-visible{outline:2px solid #2867ab;outline-offset:1px}
+.wfHelpPanel dl{margin:10px 0 0;display:grid;grid-template-columns:4em minmax(0,1fr);gap:8px 12px}
+.wfHelpPanel dt{color:#52647a}
+.wfHelpPanel dd{margin:0}
+@media(max-width:270px){.wfHelpPanel dl{display:block}.wfHelpPanel dt{margin-top:8px}}
+.wfHelpPanel:not([popover]){z-index:1000}

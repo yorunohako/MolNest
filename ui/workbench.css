@@ -14,7 +14,8 @@
 .wfAdd{display:flex;gap:6px;margin:14px 0 11px;flex:none}
 .wfAdd button{flex:1;min-width:0;font-size:13px;padding:7px 2px;gap:4px}
 .wfList{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#16171c32 transparent;overscroll-behavior:contain}
-.wfList>.hint{font-size:12px;margin:8px 5px 18px}
+.wfList>.hint,.wfDrafts>.hint{font-size:12px;margin:8px 5px 18px}
+.wfDrafts{display:contents}
 .wfStep,.wfHistory{display:flex;align-items:center;max-width:100%;margin:3px 0;border-radius:10px;border:1px solid transparent;transition:background .18s,border-color .18s}
 .wfStep:hover,.wfHistory:hover{background:#14151809}
 .wfRail button{outline-offset:-2px}
@@ -62,12 +63,26 @@
 .wfRailEnd p{font-size:11px;line-height:1.5;color:#67696f}
 .wfEditor{container-type:inline-size;min-width:0}
 .wfHead{display:flex;align-items:center;gap:8px;margin:0 0 17px;flex-wrap:wrap}
+.wfTitle{display:flex;align-items:flex-start;gap:8px;min-width:0;max-width:100%}
+.wfTitle>div{min-width:0}
+.wfTitle h1{margin:0}
+.wfStep[data-wf-index] .wfPick :is(b,small){white-space:normal;overflow-wrap:anywhere;text-wrap:balance}
+.wfStep[data-wf-index] .wfPick{gap:5px;padding-inline:4px}
 .wfHead h1{font-size:26px;line-height:1.3;overflow-wrap:anywhere}
 .wfHead small{display:block;font-size:13px;margin-top:5px}
 .wfTools{display:flex;align-items:center;gap:3px;margin-left:auto}
 .wfTools button{font-size:13px;line-height:20px;padding:6px 8px;color:#4e5056}
 .wfTools button:disabled{opacity:.4}
 .wfTools .sep{margin:0 4px;height:14px}
+.wfTools .wfHistoryMenu{padding-inline:4px;min-width:24px;margin-left:-3px}
+.wfHistoryMenu svg{transform:rotate(90deg)}
+.wfUndoList{margin:14px 0 0;padding:3px;max-height:50vh;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.wfUndoList button{display:flex;justify-content:space-between;text-align:left;gap:16px;width:100%;padding:11px 12px;white-space:normal;transition:background-color var(--mn-quick,100ms) var(--mn-ease,ease-out)}
+.wfUndoList button:is(:hover,:focus-visible){background:#1516180b}
+.wfUndoList span{min-width:0;overflow-wrap:anywhere}
+.wfUndoList b{font-size:14px;font-weight:550}
+.wfUndoList small{display:block;margin-top:3px;white-space:pre-line;font-variant-numeric:tabular-nums}
+.wfUndoList em{flex:none;font-size:12px;font-style:normal;color:#54565e}
 .wfEmptyTools{margin-top:14px}
 .wfSource{width:100%;display:flex;align-items:center;min-width:0;gap:12px;border:1px solid #1516190d;border-radius:13px;padding:13px 15px;background:#15161609;font-size:13px;white-space:nowrap}
 .wfSource span{flex:1;text-align:left;min-width:0}
@@ -114,7 +129,15 @@ dialog [data-key="chain"] option:disabled{color:#818184}
  .wfOverview .wfDuration input{font-size:27px}
  .wfCard{padding:13px}
 }
+@container steps (max-width:195px){
+ .wfStep[data-wf-index]{display:grid;grid-template-columns:minmax(0,1fr) 24px 24px;gap:1px;padding-right:1px}
+ .wfStep[data-wf-index] .wfPick{grid-row:1/3}
+ .wfStep[data-wf-index] .wfHelp{grid-column:2;align-self:end}
+ .wfStep[data-wf-index] .wfRemove{grid-column:2;align-self:start;margin-right:0}
+ .wfStep[data-wf-index]>div{grid-area:1/3/3/4;margin-right:0}
+}
 @container steps (max-width:170px){
+ .wfStep[data-wf-index] .wfPick{gap:3px;padding-inline:2px}
  .wfStep>.wfPick{gap:3px;padding:9px 3px}
  .wfStep i{width:17px;height:17px;font-size:11px}
  .wfStep b{font-size:12px;letter-spacing:-.25px}

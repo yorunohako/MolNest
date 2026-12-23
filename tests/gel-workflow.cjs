@@ -38,7 +38,7 @@ async function bridge(cmd,{method,params,kind}={}){
  return rpc(method,params)
 }
 ;(async()=>{
-const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+const b=await chromium.launch({...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'}),headless:true})
 const p=await b.newPage({viewport:{width:1360,height:840},reducedMotion:'reduce'})
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7000)
@@ -138,10 +138,15 @@ try{
  assert.deepEqual(job.outputs,[])
  await p.evaluate(async()=>{await use('builtin/CAL.xsd',false)})
  await op('goto:8');await op('analysisFile:source');await op('analysis:HydrogenBonds')
- await click('recipeHydrogen');await p.selectOption('[data-key="formula"]','Ca');await confirm(/分子式/)
+ const setGroup=(side,value)=>p.selectOption('[data-key="research.trajectory.group'+side+'"]',value)
+ await setGroup('A',{label:'更多结构筛选…'})
+ await setGroup('A','Water')
+ await setGroup('B','Formula')
+ await p.fill('[data-key="research.trajectory.selectionB"]','Ca')
  assert.equal(await p.inputValue('[data-key="research.trajectory.selectionB"]'),'Ca')
  assert.equal(await p.inputValue('[data-key="research.trajectory.groupB"]'),'Formula')
- await p.click('[data-group-preset="0"]')
+ await setGroup('B',{label:'更多结构筛选…'})
+ await setGroup('B','NonWater')
  await snap('groups')
  job=await submit('runAnalysis',/水与非水|非水原子/)
  assert.match(job.summary,/2 个原子.*3 个原子/)

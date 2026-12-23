@@ -1,7 +1,12 @@
 let queueInfo={}
+async function queueSnapshot(read=rpc){
+ if(sharedQueueRead)return read('queueSnapshot')
+ const [jobs,info]=await Promise.all([read('jobs'),read('queue',{action:'info'})])
+ return {jobs,info}
+}
 async function readQueue(){
- const result=await Promise.all([rpc('jobs'),rpc('queue',{action:'info'})])
- jobs=result[0];queueInfo=result[1]
+ const next=await queueSnapshot()
+ jobs=next.jobs;queueInfo=next.info
 }
 async function review(kind,module,extra={}){
  const reason=window.extraFitProblem?.(kind,module)
@@ -32,6 +37,7 @@ function jobSection(j){
 }
 async function centerAction(op){
  const [,kind,id]=op.split(':')
+ if(kind==='pulse')return window.mnPulse.locate(id)
  if(kind==='filter'){jobFilter=id;draw(false);return}
  if(kind==='projects')return chooseJobProject(Number(id))
  const j=jobs.find(r=>r.id===id)
@@ -82,7 +88,7 @@ function jobList(){
   if(key==='waiting')group.sort((a,b)=>a.j.queuePosition-b.j.queuePosition)
   return '<h2 class="jobHead">'+label+' · '+group.length+'</h2>'+group.map(({j,i})=>jobCard(j,i)).join('')
  }).join('')
- return '<div class="jobTabs">'+tabs+'</div>'+note+(sections||empty('暂无任务',active==='all'?'提交任务后，可在这里查看进度和结果。':'此分类下没有记录。',active==='all'?'':btn('center:filter:all','查看全部','soft')))
+ return '<div class="jobTabs">'+tabs+'</div>'+note+(active==='project'&&typeof archivePanel==='function'?archivePanel():'')+(sections||empty(active==='project'?'暂无本机任务':'暂无任务',active==='all'?'提交任务后，可在这里查看进度和结果。':'此分类下没有记录。',active==='all'?'':btn('center:filter:all','查看全部','soft')))
 }
 function jobCaption(j){
  const project=j.projectFile?base(j.projectFile).replace(/\.molp$/i,''):''
@@ -128,6 +134,10 @@ function batchSourceLabel(path){
  const folder=path.match(/_Results[\\/](\d+)_[^\\/]+[\\/]/i)?.[1]
  return (folder?'#'+folder+' · ':'')+base(path)
 }
+function stepStatus(job,s){
+ // A disconnected worker can leave its last written step marked running.
+ return s?.status==='running'&&job.status!=='running'?'unknown':s?.status
+}
 function batchResults(j,readOnly,index){
  const tasks=j.batchTasks||[],steps=j.steps||[]
  const closed=removableJob(j)
@@ -135,11 +145,12 @@ function batchResults(j,readOnly,index){
  const reports=new Map((j.verification||[]).map(r=>[r.step,r]))
  const rows=tasks.map(({task,parameters:p},i)=>{
    const n=i+1,s=steps[i],done=s?.status==='completed'
-   const state=done?'已完成':statusLabels[s?.status]||(closed?'未运行':'待运行')
+   const state=done?'已完成':statusLabels[stepStatus(j,s)]||(closed?'未运行':'待运行')
    const name=definitions.catalog.trajectory.items[task]?.[0]||task
    const group=(side,short=false)=>{
      const value=p['selection'+side]||''
      const kind=p['group'+side]||(value?'Set':'All')
+     if(kind==='Recipe')return recipeLabel(value,short)
      const label=definitions.groupModes[kind]?.[0]||kind
      let text=value
      if(short&&value.length>20){
@@ -162,7 +173,7 @@ function batchResults(j,readOnly,index){
      (params?hint(params):'')+(s?.error?warn(s.error):'')+(s?.outputDocument?hint(s.outputDocument):'')+
      (report&&!readOnly?verificationView({verification:[report]}):'')+
      (edit?btn('taRetry:'+index+':'+n,'复制本项到草稿','soft'):'')
-   return '<section class="jobAnalysis"><details><summary><b>'+n+' · '+esc(name)+'</b>'+
+   return '<section class="jobAnalysis"'+(window.mnPulse?.step(j,s,n)||'')+'><details><summary><b>'+n+' · '+esc(name)+'</b>'+
      '<span class="'+(s?.status==='failed'?'jobIssue':'')+'">'+esc(state)+'</span>'+
      '<small>'+esc(groups)+'</small></summary><div>'+detail+'</div></details>'+display+'</section>'
  }).join('')
@@ -194,9 +205,9 @@ function jobResults(j,readOnly=false,jobIndex){
  const body=steps.map(s=>{
   const outputs=groups.get(s?.step||0)||[]
   const name=s?'第 '+s.step+' 步 · '+jobLabel(s):''
-  const stage=s?row(name,s.status==='completed'?'已完成':statusLabels[s.status]||s.status)+hint(workflowOrigin(j,s)):''
+  const stage=s?row(name,s.status==='completed'?'已完成':statusLabels[stepStatus(j,s)]||s.status)+hint(workflowOrigin(j,s)):''
   const project=readOnly&&s?.project?hint('MS 项目 · '+s.project):''
-  return stage||outputs.length?'<section>'+stage+outputs.join('')+project+'</section>':''
+  return stage||outputs.length?'<section'+(s&&window.mnPulse?.step(j,s)||'')+'>'+stage+outputs.join('')+project+'</section>':''
  }).join('')
  const note=j.outputReason&&(flow||j.kind==='official'||/\.xsd$/i.test(j.outputDocument))?hint(j.outputReason):''
  return body?'<div class="jobResults">'+body+'</div>'+note:note
@@ -269,11 +280,11 @@ function jobCard(j,i){
   queued&&control('cancel','取消排队'),j.canStop&&control('stop','本步后停止'),j.canReconnect&&control('reconnect','重新连接'),
   j.canRelease&&control('release','核实后解除占位'),j.canRetry&&control('retry',j.kind==='pack'?'重新装填':'从失败步重跑')
  ].filter(Boolean)
- const steps=j.kind==='workflow'||j.batch?'':(j.steps||[]).map(s=>row(s.step+' · '+(officialTasks[s.task]||s.task),statusLabels[s.status]||s.status)).join('')
- return '<div class="card runItem" data-job="'+esc(j.id)+'">'+bar('<strong class="taskTitle">'+esc(name)+'</strong>','<span class="pill">'+esc(queued?'队列 '+j.queuePosition:j.batch&&j.partial?'部分完成':statusLabels[j.status]||j.status)+'</span>',mainAction)+
+ const steps=j.kind==='workflow'||j.batch?'':(j.steps||[]).map(s=>'<div'+(window.mnPulse?.step(j,s)||'')+'>'+row(s.step+' · '+(officialTasks[s.task]||s.task),statusLabels[stepStatus(j,s)]||s.status)+'</div>').join('')
+ return '<div class="card runItem" tabindex="-1" data-job="'+esc(j.id)+'">'+bar('<strong class="taskTitle">'+esc(name)+'</strong>','<span class="pill" data-mn-state="'+esc(j.alert?'alert':j.status)+'">'+esc(queued?'队列 '+j.queuePosition:j.batch&&j.partial?'部分完成':statusLabels[j.status]||j.status)+'</span>',mainAction,window.mnPeek?.button('任务记录')||'')+
  hint([jobCaption(j),(j.cores||'—')+' 核',when(j.submittedAt)].join(' · '))+
  (j.batch&&j.batchSource?hint('轨迹 · '+batchSourceLabel(j.batchSource)):'')+
- (j.stage&&(!j.batch||!j.summary)?hint(j.stage):'')+(j.status==='running'?hint('最近进展 '+when(j.progressAt)+' · 已运行 '+Math.floor((j.elapsedSeconds||0)/60)+' 分钟'):'')+
+ (j.stage&&(!j.batch||!j.summary)?hint(j.stage):'')+(window.mnPulse?.progress(j)||'')+(window.MNLiveChart?.render(j)||'')+
  forceReport(j)+(j.summary?hint(j.summary):'')+(j.error?warn(j.error):'')+(j.alert?warn(j.alert):'')+(j.stopRequested?hint('已请求本步结束后停止'): '')+
  (actions.length?'<div class="jobControls">'+actions.join('')+'</div>':'')+(steps.length?'<details class="jobDetails"><summary>计算步骤 · '+j.steps.length+'</summary><div class="stageList">'+steps+'</div></details>':'')+
  (!j.batch&&j.verification?.length?verificationView(j):'')+
@@ -283,7 +294,7 @@ function jobCard(j,i){
 function jobsView(){
  const q=queueInfo
  return [title('任务中心',btn('jobs','刷新','push soft'))+jobList(),
- '<h2>串行队列</h2>'+row('等待中',q.waiting)+row('每项核数上限',q.maxCores)+row('可用逻辑核',q.availableCores)+row('空闲内存',q.freeMemory||'—')+
+ '<h2>串行队列</h2>'+row('等待中',q.waiting)+row('每项核数上限',q.maxCores)+row('可用逻辑核',q.availableCores)+'<div class="stat"><span class="muted">空闲内存</span><b data-queue-memory>'+esc(q.freeMemory||'—')+'</b></div>'+
  bar(btn('queue:limit','设置上限','soft'),btn('queue:resume','恢复调度','soft',!q.waiting||!!q.active||!!q.blocked))+
  (q.blocked?warn('请先核对失联任务。队列暂不启动新计算。'):'')+
  hint('仅调度 MolNest 任务，外部 MS 和 G16 作业不受影响。上限限制请求核数，不会改写已提交的参数。')+projectJournal()+
@@ -313,76 +324,223 @@ async function queueAction(op){
  await rpc('queue',p);if(action==='retry')jobFilter='all';await go(5)
 }
 
-// Keep the command palette local. Nothing is submitted from a search result.
-function searchItems(){
- const all=[]
- function add(name,section,aliases,visit,match){all.push({name,section,match,words:[name,section,aliases].join(' ').toLowerCase(),visit})}
- pages.forEach((name,i)=>{
-  if(i===11)return
-  const aliases=['文件 连接 项目','SMILES','组分 数量','密度 盒子 高级装填 近接触 范德华 缩放','任务 全部任务 计算工作台 参数 流程','队列 日志 结果','水 钙 钠','设置','MSD','力场','接触角','','谐和距离约束 原子对 弹簧力常数 Ca-O Harmonic Restraint']
-  add(name,'页面',aliases[i],()=>go(i))
- })
- for(const [idx,module] of researchPages.entries()){
-  for(const [id,[name,,note]] of Object.entries(definitions.catalog[module].items))
-   add(name,pages[8+idx],id+' '+note,async()=>{await go(8+idx);setAnalysis('analysis',id)})
- }
+// Scope recency to this open model. Only page numbers and catalog IDs are
+// remembered. Components always come from the live library and recipe.
+const findHistory=new WeakMap()
+function rememberFind(kind,id){
+ let recent=findHistory.get(m)
+ if(!recent){recent={pages:[],tasks:[]};findHistory.set(m,recent)}
+ const list=recent[kind]
+ if(list[0]!==id)recent[kind]=[id,...list.filter(x=>x!==id)].slice(0,3)
+}
+document.addEventListener('focusin',e=>{
+ const key=e.target.dataset?.flowSetting
+ if(!key)return
+ const owner=e.target.closest('.flowParams')?.dataset.fpOwner
+ const step=m.workflow?.steps.find(s=>s.id===owner)
+ if(step)rememberFind('tasks',step.module+'.'+step.task+'.'+key)
+})
+async function findFlowTask(module,task,key){
+ if(!key){await openFlowTask(module,task);rememberFind('tasks',module+'.'+task);return}
+ await openFlowTask(module,task,key)
+ // The editor opens the correct group and scrolls its focused control into view.
+ const field=document.activeElement
+ if(field?.dataset?.flowSetting!==key)return
+ const control=field.closest('.fpControl')
+ control.classList.add('findHit')
+ field.addEventListener('blur',()=>control.classList.remove('findHit'),{once:true})
+}
+function searchEntry(name,section,aliases,visit,fit,id){
+ return {name,section,words:[name,section,aliases].join(' ').toLowerCase(),label:name.toLowerCase(),visit,fit,id}
+}
+// Cache only catalog labels and actions. The current connection determines MS
+// support when a row is displayed or opened. Library and project data stay live.
+let findCatalog
+function catalogEntries(){
+ if(!officialCatalog)return []
+ if(findCatalog?.source===officialCatalog)return findCatalog.entries
+ const entries=[]
  for(const [module,group] of Object.entries(officialCatalog)){
   for(const [task,spec] of Object.entries(group)){
    const label=officialTasks[task]||task,section=module==='Analysis'?'Forcite 分析':module
-   add(label,section,task,()=>openFlowTask(module,task),window.msFit?.task(module,task))
+   const id=module+'.'+task
+   entries.push(searchEntry(label,section,task,()=>findFlowTask(module,task),()=>window.msFit?.task(module,task),id))
    for(const [k,d] of Object.entries(spec.settings)){
     const meta=typeof flowParamMeta==='function'?flowParamMeta({module,task},k,d):{}
     const human=meta.label||officialLabel(k)
-    add(human&&human!==k?human+' · '+k:k,section+' / '+label,[task,k,meta.group].join(' '),()=>openFlowTask(module,task,k),window.msFit?.param(module,task,k))
+    entries.push(searchEntry(human&&human!==k?human+' · '+k:k,section+' / '+label,[task,k,meta.group].join(' '),
+     ()=>findFlowTask(module,task,k),()=>window.msFit?.param(module,task,k),id+'.'+k))
    }
   }
  }
- for(const key of keys)add(nameOf(key),'组分库',key,async()=>{await go(6);const f=$('#filter');f.value=key;f.dispatchEvent(new Event('input',{bubbles:true}));f.focus()})
+ findCatalog={source:officialCatalog,entries}
+ return entries
+}
+function searchItems(){
+ const all=[]
+ pages.forEach((name,i)=>{
+  if(i===11)return
+  const aliases=['文件 连接 项目','SMILES','组分 数量','密度 盒子 高级装填 近接触 范德华 缩放','任务 全部任务 计算工作台 参数 流程','队列 日志 结果','水 钙 钠','设置','MSD','力场','接触角','','谐和距离约束 原子对 弹簧力常数 Ca-O Harmonic Restraint','多段 合并 去重 距离 原子对 接触 接触率 桥接 钙桥 Ca-O']
+  all.push(searchEntry(name,'页面',aliases[i],()=>go(i),undefined,i))
+ })
+ for(const [idx,module] of researchPages.entries()){
+  for(const [id,[name,,note]] of Object.entries(definitions.catalog[module].items)){
+   const task=module+'.'+id
+   all.push(searchEntry(name,pages[8+idx],id+' '+note,async()=>{
+    await go(8+idx);await setAnalysis('analysis',id);rememberFind('tasks',task)
+   },undefined,task))
+  }
+ }
+ all.push(...catalogEntries())
+ for(const key of keys)all.push(searchEntry(nameOf(key),'组分库',key,async()=>{await go(6);const f=$('#filter');f.value=key;f.dispatchEvent(new Event('input',{bubbles:true}));f.focus()},undefined,key))
  return all
 }
+function suggestedFinds(items){
+ const recent=findHistory.get(m)
+ const pages=recent?.pages.filter(i=>i!==page)??[],tasks=recent?.tasks??[]
+ if(!pages.length&&!tasks.length&&!m.components.length&&!m.projectLibrary)return items
+ const first=new Map()
+ function promote(item,label){
+  if(item&&!first.has(item))first.set(item,{...item,section:label})
+ }
+ for(const id of pages)promote(items.find(t=>t.id===id),'最近访问')
+ for(const id of tasks){
+  const t=items.find(t=>t.id===id)
+  if(t)promote(t,'最近 · '+t.section)
+ }
+ if(m.components.length||m.projectLibrary){
+  const library=new Map(items.filter(t=>t.section==='组分库').map(t=>[t.id,t]))
+  for(const {key} of m.components)promote(library.get(key),'本项目配方')
+  if(m.projectLibrary)for(const [key,t] of library)if(key.startsWith('project/'))promote(t,'项目组分库')
+ }
+ return [...first.values(),...items.filter(t=>!first.has(t))]
+}
+function rankSearch(items,text){
+ const q=text.trim().toLowerCase()
+ if(!q)return suggestedFinds(items)
+ // Stable buckets preserve the order of equal scores without rescoring each comparison.
+ const terms=q.split(/\s+/),groups=[[],[],[],[]]
+ for(const t of items){
+  if(!terms.every(w=>t.words.includes(w)))continue
+  const n=t.label
+  const score=n===q||n.split(' ').includes(q)?0:n.startsWith(q)?1:n.includes(q)?2:3
+  groups[score].push(t)
+ }
+ return groups.flat()
+}
 async function openSearch(){
- if(dialog.open)return
- if(!officialCatalog)officialCatalog=await rpc('officialCatalog')
- const items=searchItems()
+ if(dialog.open||page===4&&flowUI.commitActive?.()===false)return
  const selected=await new Promise(resolve=>{
   dialog.classList.add('finder')
-  dialog.innerHTML='<div class="query">'+ic(8,20)+'<input id="globalSearch" type="search" aria-label="搜索功能" placeholder="搜索页面、任务、参数或组分" autocomplete="off"><button id="closeFind">Esc</button></div><div id="matches"></div><small id="findCount"></small>'
-  let list=[],idx=0,item
-  const query=$('#globalSearch'),box=$('#matches')
+  dialog.innerHTML='<div class="query">'+ic(8,20)+'<input id="globalSearch" type="search" role="combobox" aria-controls="matches" aria-expanded="true" aria-autocomplete="list" aria-label="搜索功能" placeholder="搜索页面、任务、参数或组分" autocomplete="off"><button id="closeFind">Esc</button></div><div id="matches" role="listbox" aria-label="搜索结果"><div class="findRows" role="presentation"></div></div><small id="findCount"></small>'
+  const query=$('#globalSearch'),box=$('#matches'),rows=box.firstElementChild,count=$('#findCount')
+  const height=44
+  box.style.setProperty('--find-row',height+'px')
+  let items,list=[],idx=0,item,first=-1,last=-1,moved=false
+  let status=officialCatalog?'':'正在加载计算任务和参数…'
+  function caption(){
+   const match=list[idx]?.fit?.()
+   const reason=match?.state==='unsupported'||match?.state==='unknown'?match.reason:''
+   const help=list.length?'↑ ↓ 选择　Enter 打开':''
+   count.textContent=reason||[list.length+' 项',status,help].filter(Boolean).join('　')
+  }
+  function rowHTML(i){
+   const t=list[i],match=t.fit?.()
+   const blocked=match?.state==='unsupported'?' aria-disabled="true" data-ms-reason="'+esc(match.reason)+'" aria-description="'+esc(match.reason)+'"':''
+   return '<button type="button" role="option" tabindex="-1" aria-posinset="'+(i+1)+'" aria-setsize="'+list.length+'" id="find-'+i+'" data-index="'+i+'" style="top:'+i*height+'px" title="'+esc(t.name+' · '+t.section)+'"'+blocked+'><span>'+esc(t.name)+'</span><small>'+esc(t.section)+'</small></button>'
+  }
+  // Keep a buffer around the visible rows and the active descendant even when
+  // the user scrolls it out of view. Every index remains reachable by scrolling.
+  function paint(){
+   if(!list.length)return
+   const top=box.scrollTop,start=Math.floor(top/height),end=Math.ceil((top+box.clientHeight)/height)
+   if(first<0||(first>0&&start<first+2)||(last<list.length&&end>last-2)){
+    first=Math.max(0,start-7)
+    last=Math.min(list.length,end+7)
+    let html=''
+    for(let i=first;i<last;i++)html+=rowHTML(i)
+    if(idx<first||idx>=last)html+=rowHTML(idx)
+    rows.innerHTML=html
+   }
+   const previous=rows.querySelector('.current'),active=rows.querySelector('#find-'+idx)
+   if(previous===active)return
+   previous?.classList.remove('current')
+   previous?.removeAttribute('aria-selected')
+   active.classList.add('current')
+   active.setAttribute('aria-selected','true')
+   query.setAttribute('aria-activedescendant',active.id)
+  }
   function mark(n){
    if(!list.length)return
+   moved=true
    idx=(n+list.length)%list.length
-   for(const [i,b] of [...box.children].entries())b.classList.toggle('current',i===idx)
-   box.children[idx].scrollIntoView({block:'nearest'})
-   const m=list[idx].match
-   $('#findCount').textContent=m?.state==='unsupported'||m?.state==='unknown'?m.reason:list.length+' 项　↑ ↓ 选择　Enter 打开'
+   const top=idx*height
+   if(top<box.scrollTop)box.scrollTop=top
+   else if(top+height>box.scrollTop+box.clientHeight)box.scrollTop=top+height-box.clientHeight
+   paint()
+   caption()
   }
-  function results(){
-   const q=query.value.trim().toLowerCase(),words=q.split(/\s+/)
-   const score=t=>{const n=t.name.toLowerCase();return n===q||n.split(' ').includes(q)?0:n.startsWith(q)?1:n.includes(q)?2:3}
-   list=items.filter(t=>words.every(w=>t.words.includes(w))).sort((a,b)=>score(a)-score(b))
-   $('#findCount').textContent=list.length+' 项　↑ ↓ 选择　Enter 打开'
-   box.innerHTML=list.map((t,i)=>'<button data-index="'+i+'"'+(t.match?.state==='unsupported'?' aria-disabled="true" data-ms-reason="'+esc(t.match.reason)+'" aria-description="'+esc(t.match.reason)+'"':'')+'><span>'+esc(t.name)+'</span><small>'+esc(t.section)+'</small></button>').join('')||hint('未找到匹配项，请换一个关键词。')
-   mark(0)
+  function results(keep){
+   // A late catalog must not change the action under Enter or move visible
+   // matches. Append its hits until the next edit ranks all sources together.
+   const append=keep&&query.value.trim()&&list.length
+   if(append){
+    list=list.concat(rankSearch(catalogEntries(),query.value))
+   }else{
+    const previous=keep&&moved?list[idx]:null
+    list=rankSearch(items,query.value)
+    idx=previous?Math.max(0,list.findIndex(t=>t.words===previous.words)):0
+    moved=!!previous
+   }
+   first=last=-1
+   rows.style.height=list.length?list.length*height+'px':''
+   if(!append)box.scrollTop=idx*height
+   if(!list.length){
+    rows.innerHTML=status?'':hint('未找到匹配项，请换一个关键词。')
+    query.removeAttribute('aria-activedescendant')
+   }else paint()
+   caption()
   }
-  const choose=i=>{if(list[i]?.match?.state==='unsupported')return mark(i);if(list[i]){item=list[i];dialog.close()}}
+  function choose(i){
+   if(list[i]?.fit?.()?.state==='unsupported'){mark(i);query.focus();return}
+   if(list[i]){item=list[i];dialog.close()}
+  }
+  box.onscroll=paint
   box.onclick=e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.index)}
   $('#closeFind').onclick=()=>dialog.close()
-  query.oninput=results
+  query.oninput=()=>results(false)
   query.onkeydown=e=>{
-   if(e.isComposing)return
+   if(e.isComposing||e.keyCode===229)return
    if(['ArrowDown','ArrowUp','Enter'].includes(e.key)){
     e.preventDefault()
     if(e.key==='Enter')choose(idx);else mark(idx+(e.key==='ArrowDown'?1:-1))
    }else if(e.key==='Escape'){e.preventDefault();dialog.close()}
   }
-  dialog.onclose=()=>{dialog.classList.remove('finder');resolve(item)}
-  dialog.showModal();results();query.focus()
+  const resize=new ResizeObserver(paint)
+  resize.observe(box)
+  dialog.onclose=()=>{resize.disconnect();dialog.classList.remove('finder');resolve(item)}
+  dialog.showModal();query.focus()
+  items=searchItems()
+  results(false)
+  if(!officialCatalog){
+   const current=()=>dialog.open&&query.isConnected
+   rpc('officialCatalog').then(data=>{
+    if(!current())return
+    officialCatalog=data
+    items=searchItems()
+    status=''
+    results(true)
+   }).catch(e=>{
+    if(!current())return
+    status='计算任务和参数加载失败，重新打开可重试。'+(e?.message||String(e))
+    caption()
+   })
+  }
  })
  if(selected)await selected.visit()
 }
 document.addEventListener('keydown',e=>{
- if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!dialog.open){e.preventDefault();guard(openSearch)}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!e.isComposing&&!dialog.open){e.preventDefault();guard(openSearch,true)}
 })
 
 // Only the active page moves the white plate. Arrow keys move keyboard focus.
@@ -405,6 +563,7 @@ function sidebarExit(e){
   sidebarTabStop(e.currentTarget,e.currentTarget.querySelector('.nav.active'))
 }
 window.syncSidebarFocus=()=>{
+ if(!workbenchLoading())rememberFind('pages',page)
  const sidebar=$('aside'),current=sidebar.querySelector('.nav.active')
  const previous=sidebar.querySelector('.nav[aria-current="page"]')
  if(previous!==current){

@@ -11,7 +11,7 @@ function screen(file) {
  assert(!needles.some(s=>b.includes(s)),'文件含本机目录或设备名称，已停止打包 '+path.relative(dist,file))
 }
 screen(join(dist,'MolNest.exe'))
-const top=new Set(('capacity.mjs chem.mjs chem.py compute.mjs flowEngine.mjs flowRequest.mjs forceSummary.mjs history.mjs msCompatibility.mjs msHelpCheck.mjs Node-LICENSE node.exe official.mjs outputs.mjs preflight.mjs queue.mjs research.mjs server.mjs verification.mjs workdir.mjs').split(' '))
+const top=new Set(('capacity.mjs calcium.mjs contacts.mjs recipeGroups.mjs externalArchive.mjs projectSpace.mjs segments.mjs segmentWorker.mjs trjReader.mjs xtdTopology.mjs chem.mjs chem.py compute.mjs flowEngine.mjs flowRequest.mjs forceSummary.mjs history.mjs liveProgress.mjs peek.mjs msCompatibility.mjs msHelpCheck.mjs Node-LICENSE node.exe official.mjs outputs.mjs preflight.mjs queue.mjs research.mjs server.mjs verification.mjs workdir.mjs').split(' '))
 const mcp=new Set(('adsorption.js castepConvergence.js config.js forcecheck.js guiScripts.js index.js materialsScript.js observations.js official.js official.json packing.js packingOptions.js remoteCastep.js restraints.js state.js trajectory.js trajectoryGroups.js wetting.js').split(' '))
 const files=new Set([...top,...Array.from(mcp,x=>'MS-MCP/src/'+x),'MS-MCP/LICENSE','builtin/CAL.xsd','builtin/SOD.xsd','builtin/HOH.xsd'])
 function add(dir,filter){

@@ -101,7 +101,7 @@ function nativeActivity(j){
        const doc=file(dir,item.name,'Documents')
        if(!fs.existsSync(doc))continue
        for(const f of fs.readdirSync(doc,{withFileTypes:true})){
-         if(f.isFile()&&/\.(txt|trj|xtd|out|log|htm|castep|outmol)$/i.test(f.name))t=Math.max(t,fs.statSync(file(doc,f.name)).mtimeMs)
+         if(f.isFile()&&/\.(txt|trj|xtd|xcd|out|log|htm|castep|outmol)$/i.test(f.name))t=Math.max(t,fs.statSync(file(doc,f.name)).mtimeMs)
        }
      }
    }
@@ -111,11 +111,11 @@ function nativeActivity(j){
 function stoppable(j){
  return j.status==='running'&&(['compute','workflow'].includes(j.kind)||j.kind==='research'&&j.module==='trajectory'&&j.batch===true)&&j.step>0&&j.step<j.totalSteps
 }
-export function history(root){
+export function history(root,prefs=preferences(root)){
  if(!fs.existsSync(root))return []
  const jobs=fs.readdirSync(root,{withFileTypes:true}).filter(e=>e.isDirectory()&&/^[a-f0-9]{16}$/.test(e.name))
    .map(e=>inspect(root,e.name)).sort((a,b)=>b.submittedAt.localeCompare(a.submittedAt))
- const prefs=preferences(root),ranks=new Map(prefs.order.map((id,i)=>[id,i]))
+ const ranks=new Map(prefs.order.map((id,i)=>[id,i]))
  const waiting=jobs.filter(queued).sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity)||a.submittedAt.localeCompare(b.submittedAt)||a.id.localeCompare(b.id))
  const blocker=jobs.find(unresolved)
  waiting.forEach((j,i)=>{
@@ -140,9 +140,11 @@ export function history(root){
  }
  return jobs
 }
-function info(root,jobs){
- return {availableCores:available(),maxCores:preferences(root).maxCores,freeMemory:capacity(os.freemem()),
+export function queueSnapshot(root){
+ const prefs=preferences(root),jobs=history(root,prefs)
+ const info={availableCores:available(),maxCores:prefs.maxCores,freeMemory:capacity(os.freemem()),
    waiting:jobs.filter(queued).length,active:jobs.find(running)?.id||null,blocked:jobs.find(unresolved)?.id||null}
+ return {jobs,info}
 }
 
 export function admit(root,p){
@@ -245,7 +247,7 @@ async function purgeJob(root,jobs,j,p){
 }
 
 export async function control(root,p,submit){
- if(p.action==='info')return info(root,history(root))
+ if(p.action==='info')return queueSnapshot(root).info
  if(p.action==='retry'){
    const job=history(root).find(j=>j.id===p.id)
    check(job?.canRetry,'此步骤无法重跑')
@@ -301,6 +303,6 @@ export async function control(root,p,submit){
      await write(f,{...read(f),status:'released',stage:'已手动确认作业结束并解除占位',finishedAt:iso()})
    }else check(p.action==='resume','未知队列操作')
    await dispatch(root)
-   return p.action==='limit'?info(root,history(root)):{id:p.id||null}
+   return p.action==='limit'?queueSnapshot(root).info:{id:p.id||null}
  })
 }

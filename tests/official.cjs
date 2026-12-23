@@ -69,7 +69,7 @@ async function standalone(repo){
  for(const repo of process.argv.slice(2).filter(arg=>arg!=='--mcp-only'))await standalone(path.resolve(repo))
  if(process.argv.includes('--mcp-only'))return
  const {chromium}=require('playwright')
- const b=await chromium.launch({executablePath:'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',headless:true})
+ const b=await chromium.launch({...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'}),headless:true})
  const p=await b.newPage({viewport:{width:1160,height:760}})
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))

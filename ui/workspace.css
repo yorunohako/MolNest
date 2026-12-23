@@ -1,9 +1,20 @@
-.shell .brand{margin-bottom:16px}.findMenu{transition:background .18s;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;background:#ffffff10;box-shadow:inset 0 0 0 1px #ffffff12;color:#dedede;border-radius:9px;width:100%}.findMenu:hover{background:#ffffff1f}.findMenu kbd{margin-left:auto;font:11px system-ui;opacity:.76}
-dialog.finder{width:min(610px,89vw);padding:14px;background:#fafaf9f9;border-radius:20px}
+.shell .brand{margin-bottom:16px}.findMenu{transition:background var(--mn-quick,100ms) var(--mn-ease,ease-out);display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:8px 12px;background:#ffffff10;box-shadow:inset 0 0 0 1px #ffffff12;color:#dedede;border-radius:9px;width:100%}.findMenu:hover{background:#ffffff1f}.findMenu kbd{margin-left:auto;font:11px system-ui;opacity:.76}
+dialog.finder{width:min(610px,89vw);padding:14px;background:#fafaf9f9;border-radius:20px;margin-block:max(8px,calc(50vh - min(26.5vh,230px) - 64px)) auto}
 .query{display:flex;align-items:center;gap:10px;padding:1px 2px 10px 10px;border-bottom:1px solid #0001}.query input{flex:1;font-size:17px;outline:none;min-width:0}.query button{color:#777}
-#matches{overflow:auto;max-height:min(53vh,460px);padding:6px 0;scrollbar-width:thin}
-#matches button{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;gap:14px;padding:11px 12px;overflow-wrap:anywhere;transition:none}
-#matches small,#findCount{font-size:12px;color:#717174}#matches small{flex-shrink:0}#matches button.current{background:#252527;color:white}#matches button.current small{color:#cbcbcd}#findCount{display:block;border-top:1px solid #0001;padding:12px 8px 0}
+#matches{overflow:auto;overscroll-behavior:contain;overflow-anchor:none;max-height:min(53vh,460px);margin:6px 0;scrollbar-width:thin}
+.findRows{position:relative}
+.flowParams .fpControl.findHit:focus-within{outline:2px solid #4575a7;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ .flowParams .fpControl.findHit:focus-within{animation:mnFindHit calc(3 * var(--mn-local,180ms)) var(--mn-ease,ease-out) forwards}
+}
+@keyframes mnFindHit{
+ 0%{outline-color:transparent;outline-offset:0}
+ 25%,50%{outline-color:#4575a78c;outline-offset:3px}
+ 100%{outline-color:transparent;outline-offset:4px}
+}
+#matches button{position:absolute;left:0;width:100%;height:var(--find-row);display:flex;justify-content:space-between;align-items:center;text-align:left;gap:14px;padding:4px 12px;transition:none}
+#matches button>*{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:18px;min-width:0;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+#matches small,#findCount{font-size:12px;color:#717174}#matches small{flex-shrink:0;max-width:43%}#matches button.current{background:#252527;color:white}#matches button.current small{color:#cbcbcd}#findCount{display:block;border-top:1px solid #0001;padding:12px 8px 0}
 .runItem .row,.prop .row{flex-wrap:wrap;gap:6px}.runItem strong{max-width:100%;overflow-wrap:anywhere}.stageList{border-top:1px solid #0001;border-bottom:1px solid #0001;margin:10px 0;padding-block:4px}.runItem .stat{flex-wrap:wrap;font-size:13px}
 .health{background:#00000005;border:1px solid #0001;border-radius:13px;padding:12px 15px;margin:12px 0}.health .hint{font-size:13px;margin:5px 0;white-space:normal}.health .warning{margin:6px 0}.health .accept{display:block;font-weight:600;padding-block:6px}
 dialog:has(.health){width:min(580px,90vw);max-height:86vh;overflow:auto;scrollbar-width:thin}

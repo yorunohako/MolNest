@@ -1,0 +1,15 @@
+/* Only the visible label travels. Its button, keyboard focus and hit area stay put. */
+.wfHead h1.mn-travel,.wfStart b.mn-travel{
+ position:relative;z-index:2;transform-origin:left center;pointer-events:none
+}
+.mn-row-exit{
+ position:fixed;z-index:9;pointer-events:none;display:flex;align-items:center;gap:7px;
+ border-radius:10px;padding:7px;background:#fafafa;color:#262629;
+ box-shadow:0 1px 4px #14171a0c;font-size:13px;font-weight:560;overflow:hidden
+}
+.mn-row-exit i{
+ display:grid;place-items:center;flex:none;width:20px;height:20px;
+ border-radius:50%;background:#303135;color:white;font:500 12px system-ui
+}
+.mn-row-exit small{display:block;margin-top:3px;font-size:11px;font-weight:400;color:#62656b}
+.mn-row-exit span,.mn-row-exit small{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}

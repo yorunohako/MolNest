@@ -1,0 +1,46 @@
+/* The numeric input remains the keyboard control. Only the grip starts a drag. */
+.mnScrub {
+ display:grid; place-items:center; flex:none; width:22px; height:24px;
+ color:#81858e; border-radius:6px; cursor:ew-resize; touch-action:none;
+ user-select:none; transition:color var(--mn-quick,100ms),background var(--mn-quick,100ms)
+}
+.mnScrub::before {
+ content:""; width:1.5px; height:10px; border-radius:2px; background:currentColor;
+ box-shadow:-3.5px 0,3.5px 0
+}
+.mnScrub:hover,.mnScrub.active {color:#282a31;background:#24293510}
+.mnScrub.active {background:#2429351b}
+input:is(:disabled,[readonly])+.mnScrub,.mnScrub[hidden] {display:none}
+.fpControl>.mnScrub {margin-right:5px}
+.fpControl>input:has(+.mnScrub:not([hidden])) {padding-right:2px}
+.mnScrubHost {position:relative}
+.mnScrubHost>.mnScrub {position:absolute;right:5px;bottom:6px}
+.mnScrubHost input[type=number]:has(+.mnScrub:not([hidden])) {padding-right:29px}
+/* Keep even a very narrow box or stepper's full text and selection area. */
+.xyz .mnScrubHost>.mnScrub {right:0;top:-2px;height:20px;width:18px}
+.xyz .mnScrubHost input[type=number]:has(+.mnScrub) {padding-right:4px}
+.step.mnScrubHost>.mnScrub {
+ left:50%; transform:translateX(-50%); top:-9px; height:15px; width:26px;
+ border-radius:10px; background:#fff; box-shadow:inset 0 0 0 1px #2227311f
+}
+.step.mnScrubHost>.mnScrub::before {height:7px}
+.step.mnScrubHost input[type=number]:has(+.mnScrub) {padding-right:2px}
+html.mnScrubbing,html.mnScrubbing * {cursor:ew-resize!important;user-select:none!important}
+.mnScrubReadout {
+ position:fixed; z-index:1000; pointer-events:none; white-space:nowrap;
+ padding:6px 11px; border:1px solid #ffffff20; border-radius:9px;
+ font-size:13px; font-weight:530; font-variant-numeric:tabular-nums;
+ color:white; background:#222329f5; box-shadow:0 3px 12px #14161f28;
+ transform:translateX(-50%)
+}
+.mnScrubReadout small {font-size:11px;color:#d5d6dc;margin-left:10px}
+.wfTotal b,.mnMetricChange {display:inline-block;font-variant-numeric:tabular-nums}
+.mnMetricChange {animation:mnMetricArrive var(--mn-local,180ms) var(--mn-ease,cubic-bezier(.2,.8,.2,1))}
+@keyframes mnMetricArrive {
+ from {transform:translateY(3px);opacity:.62}
+ to {transform:translateY(0);opacity:1}
+}
+@media (prefers-reduced-motion:reduce) {
+ .mnScrub {transition:none}
+ .mnMetricChange {animation:none}
+}

@@ -265,9 +265,27 @@ function flowParamBounds(d){
   return /[≥>]/.test(op)?{min:+n,above:op==='>'}:{max:+n,below:op==='<'}
 }
 
-function flowParamInteger(k){
-  return /^(?:NumberOfSteps|NumSteps|RandomSeed|Iterations|AnnealCycles|NumberStrains|NumFugacitySteps|NumTemperatureSteps|NumLowEnergyConfigurations|NumEquilibrationSteps|NumProductionSteps|SnapshotInterval|PropertyCalculationInterval|LoadingMoves|MaximumSCFCycles|MaxDIISCycles|MaxChargeIterations|ConjugateMaxIterations|MaxIterations|TrajectoryFrequency|ReducedTrajectoryFrequency|DataFrequency|ProductionSteps|EquilibrationSteps|CouplingParameterSteps|BlockAverageFrameWidth|BlockAverageFrameInterval)$/.test(k)||
-    /(?:NumberOfBins|NumberFramesPerBlock|FrameOriginStep|NumExtraBands|SmoothedWidth)$/.test(k)
+// The catalog groups discrete counts and continuous quantities under
+// "number". A default of 5 or a range of 1 to 100 alone implies neither.
+const flowCountKeys=new Set([
+  'NumberOfSteps','NumSteps','RandomSeed','Iterations','AnnealCycles','NumberStrains',
+  'NumFugacitySteps','NumTemperatureSteps','NumLowEnergyConfigurations','NumEquilibrationSteps',
+  'NumProductionSteps','SnapshotInterval','PropertyCalculationInterval','LoadingMoves',
+  'MaximumSCFCycles','MaxDIISCycles','MaxChargeIterations','ConjugateMaxIterations','MaxIterations',
+  'TrajectoryFrequency','ReducedTrajectoryFrequency','DataFrequency','ProductionSteps',
+  'EquilibrationSteps','CouplingParameterSteps','BlockAverageFrameWidth','BlockAverageFrameInterval',
+  'NumberBiasedTorsionSteps','NumberBiasedHeadSegmentSteps','NumberChemicalPotentialSteps',
+  'OptimizeCellSteps','NumberQSTCycles','MaximumCGSteps','PathPoints','TSPathPoints',
+  'MEPPathCycles','MEPPathImageMax','MEPNEBNumImages','MEPNEBNumCycles',
+  'MEPBFGSSteps','MEPBFGSMinSteps','MEPLBFGSMemory','TransmissionSteps','PotentialSteps',
+  'NumberOfElectrodeKpoints','OpticalLevels','OptimizeExcitedState','NoseChainLength',
+  'EmptyBands','DIISHistory','NumBasisPoints','NMRMaxSteps','NumTDDFTExcitations',
+  'ElectronicConvergenceWindow','TotalSpinOptimizationDelay','DampingRecalculationFrequency',
+  'ParameterA','ParameterB','ParameterC' // custom k-point grid, unlike the fractional OriginA/B/C
+])
+function flowParamInteger(k,d){
+  if(d?.unit&&!['次','帧','步','个分箱'].includes(d.unit))return false
+  return flowCountKeys.has(k)||/(?:NumberOfBins|NumberFramesPerBlock|FrameOriginStep|NumExtraBands|SmoothedWidth)$/.test(k)
 }
 
 function flowParamProblem(k,d,v){
@@ -275,7 +293,7 @@ function flowParamProblem(k,d,v){
   const kind=flowParamKind(d)
   if(kind==='number'){
     if(!Number.isFinite(v))return '请输入有效数字'
-    if(flowParamInteger(k)&&!Number.isSafeInteger(v))return '请输入整数'
+    if(flowParamInteger(k,d)&&!Number.isSafeInteger(v))return '请输入整数'
     const {min,max,above,below}=flowParamBounds(d)
     if(v<min||v>max||above&&v===min||below&&v===max)return '允许范围为 '+d.values.replace(' to ',' 至 ')+(d.unit?' '+d.unit:'')
     return ''
@@ -322,7 +340,151 @@ function flowParamError(step,catalog){
 }
 
 function flowParamDefault(d){
-  return {'Quality dependent':'随精度变化','IsMetal dependent':'由金属性决定'}[d.default]||d.default||'未列明'
+  if(d.default==null||d.default==='')return '未列明'
+  return {'Quality dependent':'随精度变化','IsMetal dependent':'由金属性决定'}[d.default]??d.default
+}
+
+// Editable forcefields are text, not enums. A native datalist filters by the
+// current value, hiding the rest of the task's catalog on a prefilled step.
+function forcefieldControl(step,attrs,options,value,placeholder,id,locked){
+  const list=id+'-list'
+  const native=typeof HTMLElement.prototype.showPopover==='function'&&typeof HTMLElement.prototype.hidePopover==='function'
+  const items=options.filter(s=>s&&!s.includes('<')).map((name,i)=>{
+    const fit=flowParamStatus(step,'CurrentForcefield',name)
+    const disabled=fit?.state==='unsupported'
+    return '<span role="option" id="'+list+'-'+i+'"'+(disabled?' aria-disabled="true" title="'+esc(fit.reason)+'" aria-description="'+esc(fit.reason)+'"':'')+'>'+esc(name)+'</span>'
+  })
+  return '<div class="ffPicker"><input '+attrs+' role="combobox" autocomplete="off" aria-autocomplete="none" aria-expanded="false" aria-controls="'+list+'" value="'+esc(value)+'" placeholder="'+esc(placeholder)+'">'+
+    '<button type="button" tabindex="-1" class="ffArrow" aria-label="展开力场列表" title="展开力场列表，也可直接输入名称" aria-controls="'+list+'"'+(locked?' disabled':'')+'></button>'+
+    '<div class="ffList" role="listbox" id="'+list+'" hidden'+(native?' popover="manual"':'')+' aria-label="力场">'+items.join('')+'</div></div>'
+}
+
+;(()=>{
+  const openList=()=>document.querySelector('.ffList:not([hidden])')
+  function followScroll(e){
+    const list=openList()
+    if(!list)window.removeEventListener('scroll',followScroll,true)
+    else if(e.target!==list&&e.target.contains?.(list))place(list)
+  }
+  function hide(){
+    window.removeEventListener('scroll',followScroll,true)
+    const list=openList()
+    if(!list)return
+    const input=list.parentElement.querySelector('input')
+    if(list.hasAttribute('popover'))list.hidePopover()
+    list.hidden=true
+    input.setAttribute('aria-expanded','false')
+    input.removeAttribute('aria-activedescendant')
+  }
+  function highlight(list,item){
+    list.querySelector('.ffActive')?.classList.remove('ffActive')
+    if(!item)return
+    item.classList.add('ffActive')
+    list.parentElement.querySelector('input').setAttribute('aria-activedescendant',item.id)
+    item.scrollIntoView({block:'nearest'})
+  }
+  function place(list){
+    const rect=list.parentElement.getBoundingClientRect()
+    const pane=list.closest('.work')?.getBoundingClientRect()
+    if(rect.top>=(pane?.bottom??innerHeight)||rect.bottom<=(pane?.top??0))return hide()
+    // The inline fallback stays inside the editor's scroll area.
+    const native=list.hasAttribute('popover')
+    const bounds=native?null:pane
+    const below=(bounds?.bottom??innerHeight)-rect.bottom,above=rect.top-(bounds?.top??0)
+    const flip=below<320&&above>below
+    list.style.maxHeight=Math.max(48,(flip?above:below)-12)+'px'
+    if(!native){
+      list.style[flip?'top':'bottom']='auto'
+      list.style[flip?'bottom':'top']='calc(100% + 5px)'
+      return
+    }
+    const width=Math.min(innerWidth-16,Math.max(224,rect.width))
+    Object.assign(list.style,{
+      width:width+'px',left:Math.max(8,Math.min(rect.left,innerWidth-width-8))+'px',
+      bottom:flip?innerHeight-rect.top+5+'px':'auto',top:flip?'auto':rect.bottom+5+'px'
+    })
+  }
+  function show(input,up=false){
+    hide()
+    input.focus({preventScroll:true})
+    const list=input.parentElement.querySelector('.ffList')
+    for(const item of list.children)item.setAttribute('aria-selected',String(item.textContent===input.value))
+    list.hidden=false
+    if(list.hasAttribute('popover'))list.showPopover()
+    input.setAttribute('aria-expanded','true')
+    place(list)
+    if(list.hidden)return
+    window.addEventListener('scroll',followScroll,true)
+    const enabled=list.querySelectorAll('[role="option"]:not([aria-disabled])')
+    highlight(list,[...enabled].find(el=>el.textContent===input.value)||enabled[up?enabled.length-1:0])
+  }
+  function choose(item){
+    if(!item||item.hasAttribute('aria-disabled'))return
+    const input=item.closest('.ffPicker').querySelector('input')
+    hide()
+    if(input.value===item.textContent)return
+    // Keep focus on the text box, but undo each selection separately.
+    delete input.dataset.snapshot
+    input.value=item.textContent
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+    delete input.dataset.snapshot
+    input.dispatchEvent(new Event('change',{bubbles:true}))
+  }
+  document.addEventListener('mousedown',e=>{
+    if(e.target.closest('.ffArrow,.ffList'))e.preventDefault()
+  })
+  document.addEventListener('click',e=>{
+    if(e.target.matches('.ffArrow')){
+      const input=e.target.parentElement.querySelector('input')
+      if(input.getAttribute('aria-expanded')==='true')hide()
+      else show(input)
+    }else if(e.target.matches('.ffList [role="option"]'))choose(e.target)
+  })
+  document.addEventListener('keydown',e=>{
+    if(!e.target.matches?.('.ffPicker input')||e.isComposing||e.keyCode===229)return
+    const list=openList(),{key}=e
+    const arrow=key==='ArrowDown'||key==='ArrowUp'
+    if(!list&&!arrow)return
+    if(key==='Tab'){hide();return}
+    if(!arrow&&!['Home','End','Escape','Enter'].includes(key))return
+    e.preventDefault()
+    e.stopPropagation()
+    if(!list)return show(e.target,key==='ArrowUp')
+    if(key==='Escape')return hide()
+    const active=list.querySelector('.ffActive')
+    if(key==='Enter')return choose(active)
+    const items=[...list.querySelectorAll('[role="option"]:not([aria-disabled])')]
+    const i=items.indexOf(active)
+    const next=key==='Home'?0:key==='End'?items.length-1:i+(key==='ArrowUp'?-1:1)
+    highlight(list,items[next]||active)
+  })
+  for(const event of ['input','focusout'])document.addEventListener(event,e=>{
+    if(e.target.matches('.ffPicker input'))hide()
+  })
+  window.addEventListener('resize',hide)
+  window.addEventListener('blur',hide)
+})()
+
+// Only describe explicit settings. The input structure's periodicity and
+// the engine's resolved defaults are not known at this point.
+const flowParamLinks={
+  Ensemble3D:['Temperature','Pressure','Thermostat','Barostat'],
+  UseMultipleTimeSteps:['ElectrostaticKSpaceTimeStep'],
+  UseMaxForce:['MaxForce'],UseMaxStress:['MaxStress'],UseMaxEnergy:['MaxEnergy'],UseMaxDisplacement:['MaxDisplacement']
+}
+const flowParamHintKeys=new Set(Object.values(flowParamLinks).flat())
+function flowParamHint(step,key){
+  if(step.module!=='Forcite')return ''
+  const s=step.settings||{},off=v=>v==='No'||v===false
+  if(step.task==='GeometryOptimization'&&off(s['Use'+key]))return '已关闭此收敛条件，阈值仍保留。'
+  if(step.task!=='Dynamics')return ''
+  if(key==='ElectrostaticKSpaceTimeStep'&&off(s.UseMultipleTimeSteps))return '已关闭多重时间步，此项仅在开启时适用。'
+  const e=s.Ensemble3D
+  if((e==='NVE'||e==='NPH')&&(key==='Temperature'||key==='Thermostat')){
+    return '三维 '+e+' 不控温。'+(key==='Temperature'?'随机生成初速度时仍会用到温度。':'')
+  }
+  if((e==='NVE'||e==='NVT')&&(key==='Pressure'||key==='Barostat'))return '三维 '+e+' 不控压。'
+  return ''
 }
 
 function flowParamField(step,spec,k){
@@ -331,12 +493,13 @@ function flowParamField(step,spec,k){
   const kind=flowParamKind(d),value=step.settings?.[k],preset=spec.preset?.[k]
   const rendered=typeof value==='boolean'?(value?'Yes':'No'):String(value??'')
   const linked=spec.settings.Quality&&flowParamQualityLinked(step,k)
-  const fallback=preset!==undefined?'预设 · '+preset:linked?'随精度调整':d.default?'默认 · '+flowParamDefault(d):'MS 默认'
+  const fallback=preset!==undefined?'预设 · '+preset:linked?'随精度调整':d.default!=null&&d.default!==''?'默认 · '+flowParamDefault(d):'MS 默认'
   const picked=value!==undefined?flowParamStatus(step,k,value):null
   const blockedTask=locked&&window.msFit?.task(step.module,step.task)?.state==='unsupported'
   const error=blockedTask?'':picked?.state==='unsupported'?picked.reason:flowParamProblem(k,d,value)
   const id='flowField-'+k,refused=[]
-  const attrs=(locked?'disabled ':'')+'id="'+id+'" data-flow-setting="'+esc(k)+'" aria-invalid="'+Boolean(error)+'" aria-describedby="'+id+'-help '+id+'-error"'
+  const linkedHint=!locked&&step.module==='Forcite'&&flowParamHintKeys.has(k)
+  const attrs=(locked?'disabled ':'')+'id="'+id+'" data-flow-setting="'+esc(k)+'" aria-invalid="'+Boolean(error)+'" aria-describedby="'+id+'-help '+id+'-error'+(linkedHint?' '+id+'-hint':'')+'"'
   const opts=values.split('|').map(s=>s.trim())
   const choice=kind==='enum'||kind==='boolean'
   let control
@@ -351,29 +514,32 @@ function flowParamField(step,spec,k){
         esc(names[opt]||opt)+(reason?' · 本机不可用':'')+'</option>'
     })
     control='<select '+attrs+'><option value="">'+esc(fallback)+'</option>'+choices.join('')+'</select>'
+  }else if(k==='CurrentForcefield'){
+    control=forcefieldControl(step,attrs,opts,rendered,fallback,id,locked)
   }else{
     const numeric=kind==='number'
-    const available=k==='CurrentForcefield'
     let extra=''
     if(numeric){
       const {min,max,above,below}=flowParamBounds(d)
-      extra=' type="number" step="'+(flowParamInteger(k)?'1':'any')+'"'
+      extra=' type="number" step="'+(flowParamInteger(k,d)?'1':'any')+'"'
       if(min!==undefined&&!above)extra+=' min="'+min+'"'
       if(max!==undefined&&!below)extra+=' max="'+max+'"'
-    }else if(available)extra=' list="flowForcefields"'
+    }
     control='<input '+attrs+extra+' autocomplete="off" value="'+esc(rendered)+'" placeholder="'+esc(fallback)+'">'
-    if(available)control+='<datalist id="flowForcefields">'+opts.filter(s=>s&&!s.includes('<')).map(s=>'<option value="'+esc(s)+'"></option>').join('')+'</datalist>'
   }
   const range=values.replace(' to ',' 至 ').replace('For example, ','例如 ').replace('filename','文件名').replace('Electrode name from document','结构内的电极名称')
   const reason=locked?state.reason:refused.length?'本机帮助未列出以下取值 · '+refused.join('、'):state?.state==='unknown'?state.reason:''
   const details=[preset!==undefined?'任务预设 '+preset:'',(d===spec.settings[k]?'参考默认 ':'本机文档默认 ')+flowParamDefault(d),
-    range?'取值 '+range:'',flowParamInteger(k)?'仅限整数':'',unit?'单位 '+unit:'',reason].filter(Boolean).join(' · ')
+    range?'取值 '+range:'',flowParamInteger(k,d)?'仅限整数':'',unit?'单位 '+unit:'',reason].filter(Boolean).join(' · ')
   const searchable=[label,k,group,note,values,unit,d.default,preset].join(' ').toLowerCase()
   const remove=locked&&!blockedTask&&value!==undefined
-  return '<div class="fpEntry'+(locked?' fpUnavailable':'')+'" data-fp-find="'+esc(searchable+(locked?' 不可用':''))+'">'+
+  const reset='恢复默认 · '+label+'（'+fallback+'）'
+  return '<div class="fpEntry'+(locked?' fpUnavailable':'')+(value!==undefined?' fpChanged':'')+'" data-fp-find="'+esc(searchable+(locked?' 不可用':''))+'">'+
     '<label for="'+id+'">'+esc(label)+'</label>'+
     '<div class="fpControl'+(choice?' fpChoice':'')+'"'+flowFitAttrs(reason,locked)+'>'+control+(unit?'<em>'+esc(unit)+'</em>':'')+'</div>'+
     '<div class="fpError" id="'+id+'-error" role="alert">'+esc(error)+'</div>'+
+    (linkedHint?'<div class="fpHint" id="'+id+'-hint">'+esc(flowParamHint(step,k))+'</div>':'')+
+    (locked?'':'<button type="button" class="fpReset" aria-label="'+esc(reset)+'" title="'+esc(reset)+'">↺</button>')+
     (remove?btn('wf:clear:'+k,'移除参数','fpClear'):'')+
     '<details class="fpHelp"><summary aria-label="'+esc(label+' 参数说明')+'" title="'+esc(k+'\n'+details+(note?'\n'+note:''))+'">i</summary>'+
     '<div id="'+id+'-help"><code>'+esc(k)+'</code><p>'+esc(details)+'</p>'+(note?'<p>'+esc(note)+'</p>':'')+'</div></details>'+
@@ -401,34 +567,108 @@ function flowParams(step,catalog){
   return '<section class="flowParams" data-fp-owner="'+esc(step.id)+'">'+
     '<div class="fpToolbar"><label class="fpSearch"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5.4"/><path d="m11.5 11.5 4.3 4.3" stroke-linecap="round"/></svg>'+
     '<input type="search" id="flowSearch" placeholder="搜索中文名、MS 原名或单位" autocomplete="off" aria-label="搜索本步参数">'+
-    '<output aria-live="polite">'+total+' 项</output></label></div>'+
+    '<output aria-live="polite">'+total+' 项</output></label>'+
+    '<button type="button" class="fpModified" aria-pressed="false" title="只看本步已指定的参数，包括与默认值相同的设置">只看已修改 <span>'+Object.keys(spec.settings).filter(k=>step.settings?.[k]!==undefined).length+'</span></button></div>'+
     '<p class="fpEmpty" hidden>没有匹配的参数，请更换关键词。</p>'+items+'</section>'
 }
 
-function flowParamFilter(root,raw){
-  const terms=raw.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  let count=0,total=0
-  root.classList.toggle('fpSearching',Boolean(terms.length))
-  for(const section of root.querySelectorAll('.fpGroup')){
-    let matches=0
-    for(const row of section.querySelectorAll('.fpEntry')){
-      row.hidden=!terms.every(t=>row.dataset.fpFind.includes(t))
-      total++
-      if(!row.hidden)matches++
+// One index per mounted set of fields. Undo or redo may replace individual
+// controls (including their validation and local compatibility messages).
+const flowParamIndex=new WeakMap()
+function flowParamSync(root,step,key,changed){
+  for(const dependent of flowParamLinks[key]||[]){
+    const hint=root.querySelector('#flowField-'+dependent+'-hint')
+    if(!hint)continue
+    const message=flowParamHint(step,dependent)
+    if(hint.textContent!==message)hint.textContent=message
+  }
+  if(!changed)return
+  const button=root.querySelector('.fpModified')
+  button.querySelector('span').textContent=root.querySelectorAll('.fpChanged').length
+  if(button.getAttribute('aria-pressed')==='true')flowParamFilter(root,root.querySelector('#flowSearch').value,false)
+}
+
+function flowParamRefresh(root,step,spec,key){
+  const row=root.querySelector('#flowField-'+CSS.escape(key))?.closest('.fpEntry')
+  if(!row||!Object.hasOwn(spec.settings,key))return false
+  const template=document.createElement('template')
+  template.innerHTML=flowParamField(step,spec,key)
+  const next=template.content.firstElementChild
+  next.hidden=row.hidden
+  next.querySelector('.fpHelp').open=row.querySelector('.fpHelp').open
+  row.replaceWith(next)
+  flowParamIndex.delete(root)
+  flowParamSync(root,step,key,row.classList.contains('fpChanged')!==next.classList.contains('fpChanged'))
+  return true
+}
+
+function flowParamFilter(root,raw,scroll=true){
+  const query=raw.trim().toLowerCase().replace(/\s+/g,' ')
+  const modified=root.querySelector('.fpModified').getAttribute('aria-pressed')==='true'
+  const searching=!!query||modified,wasSearching=root.classList.contains('fpSearching')
+  let index=flowParamIndex.get(root)
+  if(!searching&&!wasSearching)return
+  if(!index){
+    const groups=Array.from(root.querySelectorAll('.fpGroup'),section=>{
+      const rows=Array.from(section.querySelectorAll('.fpEntry'),row=>({row,text:row.dataset.fpFind}))
+      return {section,rows,counter:section.querySelector('.fpGroupCount')}
+    })
+    index={groups,total:groups.reduce((n,g)=>n+g.rows.length,0)}
+    flowParamIndex.set(root,index)
+  }
+  // Keep the search field under the pointer. A short result list can clamp
+  // scrollTop, so save the original position before hiding any rows.
+  const pane=root.closest('.work')
+  if(scroll&&searching&&pane){
+    if(!wasSearching)root.dataset.fpScroll??=String(pane.scrollTop)
+    if(pane.scrollTop){
+      const offset=root.getBoundingClientRect().top-pane.getBoundingClientRect().top
+      if(offset < -1)pane.scrollTop+=offset
     }
-    count+=matches
-    section.hidden=!matches
-    section.querySelector('.fpGroupCount').textContent=matches
-    if(terms.length){
-      if(section.dataset.fpOpen===undefined)section.dataset.fpOpen=String(section.open)
-      section.open=Boolean(matches)
-    }else if(section.dataset.fpOpen!==undefined){
+  }
+  const terms=query.split(' '),narrow=!modified&&!index.modified&&index.query&&query.startsWith(index.query)
+  if(searching!==wasSearching)root.classList.toggle('fpSearching',searching)
+  let count=0
+  for(const group of index.groups){
+    const {section,rows,counter}=group
+    // While appending characters only the previous matches can still qualify.
+    // Deletions, replacements and IME corrections consider every field again.
+    const candidates=narrow?group.matches:rows
+    const matches=[]
+    for(const entry of candidates){
+      entry.hit=(!modified||entry.row.classList.contains('fpChanged')||entry.row.classList.contains('fpEditing'))&&
+        (!query||terms.every(t=>entry.text.includes(t)))
+      if(entry.hit)matches.push(entry)
+    }
+    group.matches=matches
+    const n=matches.length,visible=n>0
+    count+=n
+    // One hidden group hides all its children. If it becomes visible again
+    // a broader query will have evaluated every child, including old misses.
+    if(visible&&(!narrow||n!==candidates.length)){
+      for(const {row,hit} of candidates)if(row.hidden===hit)row.hidden=!hit
+      if(counter.textContent!==String(n))counter.textContent=n
+    }
+    if(section.hidden===visible)section.hidden=!visible
+    if(searching){
+      if(!wasSearching)section.dataset.fpOpen=String(section.open)
+      if(section.open!==visible)section.open=visible
+    }else{
       section.open=section.dataset.fpOpen==='true'
       delete section.dataset.fpOpen
     }
   }
-  root.querySelector('output').textContent=terms.length?count+' / '+total:total+' 项'
-  root.querySelector('.fpEmpty').hidden=count!==0
+  index.query=query
+  index.modified=modified
+  const output=root.querySelector('output'),empty=root.querySelector('.fpEmpty')
+  const label=searching?count+' / '+index.total:index.total+' 项'
+  if(output.textContent!==label)output.textContent=label
+  if(!count)empty.textContent=modified?(query?'已修改的参数中没有匹配项。':'本步还没有已修改的参数。'):'没有匹配的参数，请更换关键词。'
+  if(empty.hidden!==!!count)empty.hidden=!!count
+  if(!searching&&pane&&root.dataset.fpScroll!==undefined){
+    pane.scrollTop=Number(root.dataset.fpScroll)
+    delete root.dataset.fpScroll
+  }
 }
 
 function flowParamInput(target,step,catalog){
@@ -452,9 +692,56 @@ function flowParamInput(target,step,catalog){
   if(root){
     const fit=flowParamStatus(step,k,settings[k])
     const message=fit?.state==='unsupported'?fit.reason:flowParamProblem(k,d,settings[k])
-    target.setAttribute('aria-invalid',String(Boolean(message)))
-    target.closest('.fpEntry').querySelector('.fpError').textContent=message
+    const invalid=String(Boolean(message))
+    if(target.getAttribute('aria-invalid')!==invalid)target.setAttribute('aria-invalid',invalid)
+    const row=target.closest('.fpEntry'),error=row.querySelector('.fpError')
+    if(error.textContent!==message)error.textContent=message
+    const changed=settings[k]!==undefined,flip=row.classList.contains('fpChanged')!==changed
+    if(flip){
+      row.classList.toggle('fpChanged',changed)
+      // Allow clearing a number or name before typing its replacement.
+      row.classList.toggle('fpEditing',!changed&&target===document.activeElement&&target.tagName==='INPUT'&&
+        !!root.querySelector('.fpModified[aria-pressed=true]'))
+    }
+    flowParamSync(root,step,k,flip)
   }
   return true
 }
+
+document.addEventListener('focusout',e=>{
+  const row=e.target.closest?.('.fpEditing')
+  if(!row)return
+  row.classList.remove('fpEditing')
+  const root=row.closest('.flowParams')
+  function finish(){
+    if(root.querySelector('.fpModified[aria-pressed=true]'))flowParamFilter(root,root.querySelector('#flowSearch').value,false)
+  }
+  // Do not move the next control out from under a pointer between down and click.
+  if(!root.matches(':active'))return finish()
+  const cancel=new AbortController()
+  function release(){
+    cancel.abort()
+    requestAnimationFrame(finish)
+  }
+  for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,release,{signal:cancel.signal})
+})
+document.addEventListener('click',e=>{
+  const button=e.target.closest('.fpModified,.fpReset')
+  if(!button)return
+  const root=button.closest('.flowParams'),search=root.querySelector('#flowSearch')
+  if(button.classList.contains('fpModified')){
+    button.setAttribute('aria-pressed',String(button.getAttribute('aria-pressed')!=='true'))
+    return flowParamFilter(root,search.value)
+  }
+  const field=button.closest('.fpEntry').querySelector('[data-flow-setting]')
+  if(field.disabled||!field.closest('.fpChanged'))return
+  // Use the normal input path for validation, undo and the duration preview.
+  delete field.dataset.snapshot
+  field.value=''
+  field.dispatchEvent(new Event('input',{bubbles:true}))
+  delete field.dataset.snapshot
+  // Leave Ctrl+Z with the workbench, not the input's private edit history.
+  const focus=field.closest('[hidden]')?root.querySelector('.fpModified'):field.closest('.fpEntry').querySelector('.fpHelp summary')
+  focus.focus({preventScroll:true})
+})
 

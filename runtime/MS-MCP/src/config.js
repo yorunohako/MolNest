@@ -55,7 +55,7 @@ function resolveProjectSession(workRoot) {
   const existing = readSession(workRoot);
   if (existing?.projectRoot && fs.existsSync(existing.projectRoot)) {
     return {
-      projectRoot: normalizePath(existing.projectRoot),
+      projectRoot: assertInside(workRoot, normalizePath(existing.projectRoot)),
       projectFolderName: existing.projectFolderName || path.basename(existing.projectRoot),
       projectSessionPinned: false,
     };
@@ -80,7 +80,7 @@ export function loadConfig() {
   const maxOutputBytes = Number(process.env.MS_MCP_MAX_OUTPUT_BYTES || 256000);
   const structureSourcePolicy = ["auto", "manual", "require_cif_first"].includes(process.env.MS_MCP_STRUCTURE_SOURCE_POLICY)
     ? process.env.MS_MCP_STRUCTURE_SOURCE_POLICY
-    : "auto";
+    : "manual";
   fs.mkdirSync(workRoot, { recursive: true });
   const { projectRoot, projectFolderName, projectSessionPinned } = resolveProjectSession(workRoot);
 
@@ -163,9 +163,10 @@ export function startNewProjectSession(config, requestedName) {
   const projectFolderName = String(rawName)
     .replace(/[\\/:*?"<>|]+/g, "_")
     .replace(/^_+|_+$/g, "");
-  if (!projectFolderName) throw new Error("Project session folder name cannot be empty.");
+  if (!projectFolderName || /^\.{1,2}$/.test(projectFolderName)) throw new Error("Expected a session folder name.");
+  const projectRoot = assertInside(config.workRoot, path.join(config.workRoot, projectFolderName));
   config.projectFolderName = projectFolderName;
-  config.projectRoot = normalizePath(path.join(config.workRoot, projectFolderName));
+  config.projectRoot = projectRoot;
   config.stateFile = path.join(config.projectRoot, ".ms-mcp-state.json");
   fs.mkdirSync(config.projectRoot, { recursive: true });
   writeSession(config);

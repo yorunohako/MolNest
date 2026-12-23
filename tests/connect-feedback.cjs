@@ -5,7 +5,7 @@ const {pathToFileURL}=require('node:url')
 const {chromium}=require('playwright')
 
 async function main(){
- const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  try{
   const p=await browser.newPage({viewport:{width:960,height:660},reducedMotion:'no-preference'})
   p.setDefaultTimeout(4000)
@@ -43,7 +43,7 @@ async function main(){
   const op=name=>p.locator('[data-op="'+name+'"]').first()
   const finish=async result=>{await p.evaluate(value=>finish(value),result);await idle()}
   const button=op('connect'),status=p.locator('.msStatus'),card=p.locator('.msConnection')
-  const spin=()=>status.evaluate(el=>getComputedStyle(el,'::before').animationName)
+  const spin=()=>button.locator('.mnRing .mnCursor').evaluate(el=>getComputedStyle(el).animationName)
   const focused=el=>el.evaluate(node=>document.activeElement===node)
   await p.goto(pathToFileURL(path.resolve(__dirname,'../ui/index.html')).href)
   await button.waitFor();await idle()
@@ -51,7 +51,8 @@ async function main(){
   assert.match(await status.innerText(),/正在检查/)
   assert(await button.isDisabled()&&await focused(button))
   await p.locator('.msSlow').waitFor()
-  assert.equal(await spin(),'msCheckSpin')
+  assert.equal(await spin(),'mnLight')
+  assert.equal(await button.locator('.mnRing').evaluate(el=>el.getBoundingClientRect().width),18)
   assert(!await p.locator('.wait').isVisible())
   await finish('ok')
   assert(await focused(button)&&await button.isEnabled())

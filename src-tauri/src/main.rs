@@ -107,6 +107,7 @@ async fn pick_file(window: WebviewWindow, kind: String) -> Result<Option<String>
         "project" => dialog
             .set_title("打开项目")
             .add_filter("MolNest 项目", &["molp"]),
+        "archive" => dialog.set_title("选择外部记录或模型").add_filter("外部 MS 文件", &["xsd", "xtd", "stp", "log", "txt", "json", "csv", "out", "std", "castep", "outmol"]),
         "official" => dialog.set_title("选择结构或轨迹").add_filter("MS 结构与轨迹", &["xsd","xtd"]),
         "trajectory" => dialog.set_title("选择轨迹（同目录需有同名 TRJ）").add_filter("MS 轨迹", &["xtd"]),
         "xsd" => dialog.set_title("选择 MS 结构").add_filter("MS 结构", &["xsd"]),

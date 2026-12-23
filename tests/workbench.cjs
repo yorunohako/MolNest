@@ -11,7 +11,7 @@ const shots=fs.mkdtempSync(path.join(os.tmpdir(),'MN-workbench-'))
 
 async function test(){
  console.log('Preview folder',shots)
- const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  const p=await browser.newPage({viewport:{width:1360,height:840},reducedMotion:'reduce'})
  p.setDefaultTimeout(6500)
  const errors=[]
@@ -138,6 +138,8 @@ async function test(){
   assert.deepEqual(await neighbors(),before,'Hovering over delete moved a step or arrow')
   await p.mouse.move(0,0)
   await action('wf:pick:1').press('Tab')
+  assert(await p.locator('.wfHelp:focus-visible').count(),'Tab must reach step help before delete')
+  await p.keyboard.press('Tab')
   assert(await remove.evaluate(el=>el.matches(':focus-visible')),'Tab must reach the delete button')
   assert.deepEqual(await neighbors(),before,'Focusing delete moved a step or arrow')
   await remove.click()

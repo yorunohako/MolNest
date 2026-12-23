@@ -6,7 +6,7 @@ const {definitions}=require('../runtime/research.mjs')
 const {chromium}=require('playwright')
 
 async function run(){
- const browser=await chromium.launch({headless:true,executablePath:process.env.EDGE_PATH||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'})
+ const browser=await chromium.launch({headless:true,...(process.env.EDGE_PATH?{executablePath:process.env.EDGE_PATH}:{channel:'msedge'})})
  try{
   const p=await browser.newPage({reducedMotion:'reduce'})
   p.setDefaultTimeout(5000)

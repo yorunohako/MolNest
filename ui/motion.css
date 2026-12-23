@@ -1,0 +1,79 @@
+.mnUndoToast.toast{display:flex;align-items:center;gap:16px;pointer-events:auto;animation:none;border:1px solid #ffffff24;box-shadow:0 3px 8px #0002,0 14px 32px #0002;backdrop-filter:blur(24px);padding:7px 9px 7px 16px;z-index:14}
+.mnUndoToast button{padding:5px 12px;background:#ffffff1f;color:white;min-height:28px;flex:none}
+.mnUndoToast button:hover{background:#ffffff32}
+
+/* Feedback remains legible when Windows motion or transparency is off. */
+.mnRing{width:18px;height:18px;display:block;flex:none;pointer-events:none;fill:none}
+.mnRing .mnPencil{stroke-width:1.55;opacity:.62}
+.mnRing .mnTrace{stroke-width:.78;opacity:.22}
+.mnRing .mnOrbit{transform-origin:16px 16px;animation:mnTurn 960ms linear infinite}
+.mnRing .mnCursor{stroke-width:2.65;animation:mnLight 960ms ease-in-out infinite}
+@keyframes mnTurn{to{transform:rotate(1turn)}}
+@keyframes mnLight{0%,100%{opacity:.45}50%{opacity:1}}
+.mnCheck{flex:none}
+.mnCheck path{stroke-dasharray:1;animation:mnInk var(--mn-page) var(--mn-ease)}
+@keyframes mnInk{from{stroke-dashoffset:1}}
+.mnUnsaved{width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+header small[data-state]{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;min-width:67px;font-variant-numeric:tabular-nums}
+header small .mnRing{width:16px;height:16px}
+header small[data-state=saving],header small[data-state=dirty]{color:#25282e}
+header small .mnCheck{color:#255949}
+.msConnection [data-op=connect]{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:94px;padding-inline:12px;height:40px;flex:none}
+.msConnection [data-op=connect][aria-busy=true]{opacity:1;cursor:progress;background:linear-gradient(175deg,#333a42,#13171d);color:white}
+.msConnection [data-state=connected]{background:linear-gradient(#fcfdfc,#f2f4f3);color:#244b40;box-shadow:0 1px 2px #17252a0a,inset 0 0 0 1px #0d392327}
+.msConnection .msResults{min-width:0}
+@media (prefers-reduced-motion:no-preference){
+ .msConnection .msResults[data-mn-reveal]>*{animation:mnUnveil var(--mn-local) var(--mn-ease) backwards}
+ .msConnection .msResults[data-mn-reveal]>:nth-child(n+2){animation-delay:22ms}
+ .msConnection .msResults[data-mn-reveal]>:nth-child(n+3){animation-delay:44ms}
+ @keyframes mnUnveil{from{translate:0 -2px;opacity:.55}}
+ .msConnection [data-op=connect]{transition:background-color var(--mn-local),color var(--mn-local),box-shadow var(--mn-local),scale var(--mn-quick)}
+}
+@media(prefers-reduced-motion:reduce){.mnRing .mnOrbit,.mnRing .mnCursor,.mnCheck path{animation:none}}
+@media(forced-colors:active){.mnRing path{stroke:ButtonText;opacity:1}}
+
+/* Keep pointer targets stationary. Distortion is confined to the selection
+   material; labels, icons and hit regions never stretch. */
+/* Keep the target in the same layout pass, even before resize events fire.
+   Only the spring's displacement is animated. Older WebViews use measured boxes. */
+aside .nav[aria-busy=true],aside:not(:has(.nav[aria-busy=true])) .nav.active{anchor-name:--mn-current}
+aside .anchorPlate{
+ position-anchor:--mn-current;z-index:-1;left:anchor(left);top:anchor(top);
+ width:anchor-size(width);height:anchor-size(height)
+}
+aside .plate{background:linear-gradient(180deg,#fff,#f1f1f0 53%,#e3e3e4);box-shadow:inset 0 1px #fff,0 2px 3px #1113,0 5px 12px #0002}
+aside .nav:not(.active):hover{background:radial-gradient(ellipse at 30% 50%,#ffffff19,#ffffff0c)}
+aside .nav:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+aside .nav:active>svg{scale:.95}
+aside .nav>svg{transition:scale var(--mn-quick) var(--mn-ease)}
+:is(.sheet,footer,dialog,.work,.prop) button:is(.primary,.soft):not(:disabled):not([aria-disabled=true]){
+ transition:translate var(--mn-local) var(--mn-ease),scale var(--mn-quick) var(--mn-ease),box-shadow var(--mn-local),filter var(--mn-quick),background-color var(--mn-local),color var(--mn-local)
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+ :is(.sheet,footer,dialog,.work,.prop) button:is(.primary,.soft):enabled:not([aria-disabled=true]):hover{
+  translate:0 -.65px;box-shadow:inset 0 1px 0 #ffffff42,0 1px 2px #1111,0 4px 10px #17192012
+ }
+ :is(.sheet,footer,dialog,.work,.prop) button:is(.primary,.soft):enabled:not([aria-disabled=true]):active{
+  translate:0 1px;scale:.982;box-shadow:inset 0 1px 3px #0002;transition-duration:65ms
+ }
+ aside:has(.nav.active:active) .plate{scale:.987}
+ aside .plate{transition:scale var(--mn-quick) var(--mn-ease)}
+}
+@media (prefers-reduced-transparency:no-preference) and (forced-colors:none){
+ .desktopFrame .panel header{
+  background:linear-gradient(115deg,#ffffff93,#f2f5f95c 60%,#fff8);
+  box-shadow:inset 0 1px 0 #ffffff91,inset 0 -1px 0 #ffffff59;
+  backdrop-filter:saturate(155%) blur(26px);transition:background-color var(--mn-local)
+ }
+ .mnInactive .desktopFrame .panel header{background-color:#eeeeefe0}
+ .mnInactive .desktopFrame .shell::before{background-color:#222326}
+ dialog,dialog.finder{
+  background:linear-gradient(137deg,#fffffff5,#f7f7f5e6 56%,#eef0f2ed);
+  border-color:#ffffffc9;
+  box-shadow:inset 0 1px #fff,0 0 0 .7px #08080c24,0 2px 5px #00000012,0 16px 42px #0002,0 34px 86px #0a132517
+ }
+ dialog::backdrop{background:#1217212b;backdrop-filter:saturate(135%) blur(12px)}
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active){
+ dialog,dialog.finder,.mnUndoToast.toast{backdrop-filter:none}
+}
