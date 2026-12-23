@@ -253,7 +253,7 @@ Get-FileHash .\MolNest-0.3.0-win-x64-Portable.zip -Algorithm SHA256
 
 请将输出的 Hash 与以下值逐位比较，字母大小写可以忽略。若不一致，先不要运行，重新下载后再核对。
 
-`9ccbf97e09ffd2d7a7ba8c7fde54c7efac6e15a3b6c09a588f69d0f8c633db38`
+`c10555bb4a4642f762f14b413e45d805d030567fb14b7815834ab143b802270a`
 
 </details>
 

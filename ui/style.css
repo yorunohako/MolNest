@@ -101,3 +101,8 @@ button.mnBack:hover {background:rgba(48,48,54,.105);color:#131315}
 button.mnBack:active {background:rgba(48,48,54,.16)}
 button.mnBack:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 button.mnBack svg {display:block;pointer-events:none}
+#recentProjects [data-recent-file]>.row{flex-wrap:nowrap}
+#recentProjects [data-recent-file]>.row>b{min-width:0;overflow-wrap:anywhere}
+.recentOpenRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:4px}
+.recentOpenRow>.hint{min-width:0;margin:0}
+.recentOpenRow>button{white-space:nowrap}

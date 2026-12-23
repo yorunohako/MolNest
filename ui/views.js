@@ -86,7 +86,8 @@ function outputLocation(){
 }
 function recentProjectsView(){
  return prefs.recent.length?prefs.recent.map((f,i)=>
-  '<div class="card" data-recent-file="'+esc(f)+'">'+bar(ic(0),'<b>'+esc(base(f))+'</b>',btn('recent:'+i,'打开','soft'))+hint(f)+'</div>'
+  '<div class="card" tabindex="-1" data-recent-file="'+esc(f)+'">'+bar(ic(0),'<b>'+esc(base(f))+'</b>',window.mnPeek?.button(base(f))||'')+
+  '<div class="recentOpenRow">'+hint(f)+btn('recent:'+i,'打开','soft')+'</div></div>'
  ).join(''):empty('暂无最近项目','打开或保存项目后，可从这里再次打开。',btn('import','导入 XSD / PDB','soft'))
 }
 function projects(){

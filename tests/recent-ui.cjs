@@ -12,7 +12,7 @@ async function run(){
   p.setDefaultTimeout(5000)
   const errors=[]
   p.on('pageerror',e=>errors.push(e.message))
-  const initial=['D:/demo/old.molp','D:/demo/a/sample.molp','D:/demo/b/sample.molp']
+  const initial=['D:/demo/'+'sample folder/'.repeat(15)+'old.molp','D:/demo/a/sample.molp','D:/demo/b/sample.molp']
   await p.addInitScript(({defs,initial})=>{
    window.available=initial
    window.opened=[]
@@ -21,7 +21,10 @@ async function run(){
     if(method==='init')return {prefs:{recent:[...available],library:'test'},keys:[],definitions:defs}
     if(method==='recent')return [...available]
     if(method==='environment'||method==='chemStatus')return {available:true}
-    if(method==='open')opened.push(params.file)
+    if(method==='open'){
+     opened.push(params.file)
+     return {file:params.file,project:blank(),revision:'test'}
+    }
     throw Error('Unexpected method '+method)
    }}}
   },{defs:definitions,initial})
@@ -33,6 +36,26 @@ async function run(){
   const removeFirst=()=>p.evaluate(()=>window.available.shift())
   await idle()
   assert.deepEqual(await paths(),initial)
+  const checkRows=async()=>{
+   const card=p.locator('[data-recent-file]').first()
+   await card.locator('.mnPeek').waitFor()
+   const layout=await card.evaluate(el=>{
+    const rect=selector=>el.querySelector(selector).getBoundingClientRect()
+    const title=rect('b'),preview=rect('.mnPeek'),file=rect('.hint'),open=rect('[data-op^="recent:"]')
+    const mid=r=>(r.top+r.bottom)/2
+    return {titleAligned:Math.abs(mid(title)-mid(preview))<1&&title.right<=preview.left,
+     below:open.top>=Math.max(title.bottom,preview.bottom),pathAligned:Math.abs(mid(file)-mid(open))<1,
+     separate:file.right<=open.left-8,rightAligned:Math.abs(open.right-preview.right)<1,
+     fits:el.scrollWidth<=el.clientWidth+1}
+   })
+   assert.deepEqual(layout,{titleAligned:true,below:true,pathAligned:true,separate:true,rightAligned:true,fits:true})
+  }
+  await checkRows()
+  await p.setViewportSize({width:940,height:620})
+  await checkRows()
+  await click('recent:2')
+  assert.deepEqual(await p.evaluate(()=>[file,...opened]),[initial[2],initial[2]])
+  await p.setViewportSize({width:1280,height:720})
   await p.locator('[data-key="goal"]').fill('保留这份未保存的草稿')
   await click('goto:7')
   await removeFirst()
@@ -48,7 +71,7 @@ async function run(){
    await p.click('#yes')
   }
   await idle()
-  assert.deepEqual(await p.evaluate(()=>window.opened),[])
+  assert.deepEqual(await p.evaluate(()=>window.opened),[initial[2]])
   assert.deepEqual(await paths(),initial.slice(2))
   // Returning from Explorer must refresh only the list, preserving the active editor.
   const goal=await p.locator('[data-key="goal"]').elementHandle()
@@ -62,7 +85,7 @@ async function run(){
   assert.equal(await p.locator('[data-key="goal"]').inputValue(),'保留这份未保存的草稿')
   assert.equal(await p.locator('header small').textContent(),'未保存')
   assert.deepEqual(errors,[])
-  console.log('PASS startup, return home, stale same-name click, window refocus, empty list, preserved caret and unsaved draft')
+  console.log('PASS recent layout, open by full path, return home, stale same-name click, window refocus, empty list, preserved caret and unsaved draft')
  }finally{await browser.close()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})
