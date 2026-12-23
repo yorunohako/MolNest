@@ -41,14 +41,15 @@ async function run(){
    await card.locator('.mnPeek').waitFor()
    const layout=await card.evaluate(el=>{
     const rect=selector=>el.querySelector(selector).getBoundingClientRect()
-    const title=rect('b'),preview=rect('.mnPeek'),file=rect('.hint'),open=rect('[data-op^="recent:"]')
+    const title=rect('b'),preview=rect('.mnPeek svg'),file=rect('.hint'),open=rect('[data-op^="recent:"]')
     const mid=r=>(r.top+r.bottom)/2
     return {titleAligned:Math.abs(mid(title)-mid(preview))<1&&title.right<=preview.left,
      below:open.top>=Math.max(title.bottom,preview.bottom),pathAligned:Math.abs(mid(file)-mid(open))<1,
-     separate:file.right<=open.left-8,rightAligned:Math.abs(open.right-preview.right)<1,
+     separate:file.right<=open.left-8,centered:Math.abs((open.left+open.right-preview.left-preview.right)/2)<0.5,
+     textAligned:Math.abs(title.left-file.left)<0.5,
      fits:el.scrollWidth<=el.clientWidth+1}
    })
-   assert.deepEqual(layout,{titleAligned:true,below:true,pathAligned:true,separate:true,rightAligned:true,fits:true})
+   assert.deepEqual(layout,{titleAligned:true,below:true,pathAligned:true,separate:true,centered:true,textAligned:true,fits:true})
   }
   await checkRows()
   await p.setViewportSize({width:940,height:620})

@@ -101,8 +101,16 @@ button.mnBack:hover {background:rgba(48,48,54,.105);color:#131315}
 button.mnBack:active {background:rgba(48,48,54,.16)}
 button.mnBack:focus-visible {outline:2px solid currentColor;outline-offset:2px}
 button.mnBack svg {display:block;pointer-events:none}
-#recentProjects [data-recent-file]>.row{flex-wrap:nowrap}
-#recentProjects [data-recent-file]>.row>b{min-width:0;overflow-wrap:anywhere}
-.recentOpenRow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;margin-top:4px}
-.recentOpenRow>.hint{min-width:0;margin:0}
-.recentOpenRow>button{white-space:nowrap}
+.recentProject{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+ grid-template-areas:"icon name preview" "icon path open";
+ align-items:center;gap:2px 12px;padding:10px 4px;border-color:#20212817
+}
+.recentProject>svg{grid-area:icon;color:#515661}
+.recentProject>b{grid-area:name;overflow-wrap:anywhere;font-size:15px;font-weight:650}
+.recentProject>.hint{grid-area:path;min-width:0;margin:0}
+.recentProject>button:is(.recentOpen,.mnPeek){justify-self:stretch;margin:0;min-width:56px;min-height:28px;border-radius:99px;width:auto;height:auto}
+.recentProject>.mnPeek{grid-area:preview}
+.recentProject>.recentOpen{grid-area:open;padding:3px 13px;font-size:13px;font-weight:500;background:#292a2d0f}
+.recentProject>.recentOpen:hover{background:#292a2d1a}
+.recentProject>.recentOpen:active{background:#292a2d26}

@@ -86,8 +86,9 @@ function outputLocation(){
 }
 function recentProjectsView(){
  return prefs.recent.length?prefs.recent.map((f,i)=>
-  '<div class="card" tabindex="-1" data-recent-file="'+esc(f)+'">'+bar(ic(0),'<b>'+esc(base(f))+'</b>',window.mnPeek?.button(base(f))||'')+
-  '<div class="recentOpenRow">'+hint(f)+btn('recent:'+i,'打开','soft')+'</div></div>'
+  '<div class="card recentProject" tabindex="-1" data-recent-file="'+esc(f)+'">'+
+  ic(0,24)+'<b>'+esc(base(f))+'</b>'+(window.mnPeek?.button(base(f))||'')+
+  hint(f)+btn('recent:'+i,'打开','recentOpen')+'</div>'
  ).join(''):empty('暂无最近项目','打开或保存项目后，可从这里再次打开。',btn('import','导入 XSD / PDB','soft'))
 }
 function projects(){
@@ -208,7 +209,7 @@ function libraryView(){
  btn('goto:2','查看配方','primary')]
 }
 function prefsView(){return [title('偏好设置')+connectionCard()+'<div class="sheet"><h3>个人组分库</h3>'+hint(prefs.library)+btn('preferences:library','更换文件夹','soft')+'</div>',
- '<h2>MolNest</h2>'+row('应用版本','0.3.0')+chemRow('化学工具')+'<div class="stat"><span class="muted">连接检查</span><b data-ms-check>'+connectionCheck()+'</b></div>'+hint('本地计算，不接入在线大模型。生成提问仅供自行复制。'),
+ '<h2>MolNest</h2>'+row('应用版本','0.3.1')+chemRow('化学工具')+'<div class="stat"><span class="muted">连接检查</span><b data-ms-check>'+connectionCheck()+'</b></div>'+hint('本地计算，不接入在线大模型。生成提问仅供自行复制。'),
  btn('reload','刷新环境信息','soft')]}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const glide='cubic-bezier(.22,.78,.22,1)'

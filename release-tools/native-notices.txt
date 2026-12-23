@@ -1,4 +1,4 @@
-MolNest 0.3.0 | Supplemental native component notices
+MolNest 0.3.1 | Supplemental native component notices
 ======================================================
 
 These notices accompany the third-party license files in the portable
